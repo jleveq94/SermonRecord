@@ -1,0 +1,47 @@
+name: Build
+on:
+  push:
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log
+      - name: Build universal app
+        run: |
+          set -o pipefail
+          scripts/build-app.sh 2>&1 | tee build.log
+      - name: Zip
+        run: ditto -c -k --keepParent build/SermonRecord.app SermonRecord.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SermonRecord
+          path: SermonRecord.zip
+      - name: Show errors on the commit
+        if: failure()
+        run: |
+          grep -hE 'error:|Fatal error|failed:' test.log build.log 2>/dev/null | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
+  companion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test and package
+        working-directory: companion-module
+        run: npm ci && npm test && npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-module-sermonrecord
+          path: companion-module/*.tgz

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>SermonRecord</string>
+	<key>CFBundleDisplayName</key><string>SermonRecord</string>
+	<key>CFBundleIdentifier</key><string>org.sermonrecord.app</string>
+	<key>CFBundleExecutable</key><string>SermonRecord</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleShortVersionString</key><string>1.0.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.video</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSLocalNetworkUsageDescription</key><string>SermonRecord finds NDI cameras on your network and lets Bitfocus Companion control recording.</string>
+	<key>NSBonjourServices</key><array><string>_ndi._tcp</string></array>
+	<key>NSRemovableVolumesUsageDescription</key><string>SermonRecord saves recordings and backup copies to the drive you choose.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>SermonRecord saves recordings and backup copies to the shared folder you choose.</string>
+</dict>
+</plist>

@@ -1,0 +1,21 @@
+{
+	"id": "sermonrecord",
+	"name": "sermonrecord",
+	"shortname": "sermonrecord",
+	"description": "Control the SermonRecord video recorder for Mac",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/jleveq94/SermonRecord.git",
+	"bugs": "https://github.com/jleveq94/SermonRecord/issues",
+	"maintainers": [{ "name": "SermonRecord", "email": "noreply@example.com" }],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../src/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "SermonRecord",
+	"products": ["SermonRecord"],
+	"keywords": ["recording", "church", "video"]
+}
