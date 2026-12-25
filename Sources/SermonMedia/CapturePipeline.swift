@@ -13,6 +13,7 @@ public final class CapturePipeline: NSObject, CaptureSink, @unchecked Sendable {
         /// Peak level per channel in dBFS since the status was last read.
         public var left: Float = -100
         public var right: Float = -100
+        public init() {}
     }
 
     public let previewLayer = AVSampleBufferDisplayLayer()

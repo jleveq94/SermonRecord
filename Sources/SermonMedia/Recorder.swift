@@ -14,6 +14,7 @@ public final class Recorder: @unchecked Sendable {
         public var duration = 0.0
         public var droppedFrames = 0
         public var error: String?
+        public init() {}
     }
 
     public let url: URL

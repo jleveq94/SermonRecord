@@ -9,6 +9,9 @@ public struct HealthIssue: Identifiable, Hashable, Sendable {
     public var severity: Severity
     public var title: String
     public var advice: String
+    public init(id: String, severity: Severity, title: String, advice: String) {
+        self.id = id; self.severity = severity; self.title = title; self.advice = advice
+    }
 }
 
 public struct HealthInput: Sendable {
