@@ -1,1 +1,57 @@
 # SermonRecord
+
+A simple Mac app that records one video feed on a schedule, made for church volunteers. Runs on Apple Silicon and Intel Macs with macOS 14 or later.
+
+## Install
+
+1. On GitHub, open **Actions**, choose the latest **Build**, and download **SermonRecord** under Artifacts. Unzip it (twice, if it contains another zip) and move **SermonRecord** to Applications.
+2. Open it. The app isn't notarized by Apple yet, so macOS blocks it the first time. Go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+3. Install the software for your video source:
+   - Blackmagic: [Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback)
+   - NDI: [NDI Tools](https://ndi.video/tools/)
+
+## Set up once
+
+- **SermonRecord > Settings > Video**: choose the source, size and quality, and turn on **Open SermonRecord when this Mac starts**.
+- **Settings > Files**: choose where recordings go and, if you like, a backup folder.
+- **Schedule** tab: add your weekly services.
+
+The Mac must be switched on, logged in and running the app. SermonRecord keeps it from going to sleep by itself, but a laptop with its lid closed still sleeps.
+
+## Each week
+
+- **Record** tab: type the title and speaker. Recording starts and stops by itself, or use the big button.
+- **Recordings** tab: choose **Trim**, press **Start Here** and **End Here**, and save. The full recording is always kept.
+- **Schedule** tab: skip or change a single date, or add a special service.
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| `Date - Title - Speaker (full recording).mov` | Everything that was recorded |
+| `Date - Title - Speaker.mp4` | The trimmed video, copied without loss of quality |
+| `Date - Title - Speaker.m4a` | Audio only |
+
+Video is HEVC (H.265), with stereo sound from the first two channels. Approximate size per hour at 30 frames per second:
+
+| Quality | 4K | 1080p |
+| --- | --- | --- |
+| Maximum quality | 11 GB | 3.7 GB |
+| Recommended | 7.3 GB | 2.5 GB |
+| Smaller files | 4.5 GB | 1.5 GB |
+
+## Bitfocus Companion
+
+See [docs/COMPANION.md](docs/COMPANION.md).
+
+## For developers
+
+Open `Package.swift` in Xcode, or run `swift test`. `scripts/build-app.sh` builds the universal app. Set `SIGN_IDENTITY` to a Developer ID certificate to sign it; it must then also be notarized.
+
+| Folder | Purpose |
+| --- | --- |
+| `Sources/SermonCore` | Schedule, naming, backup, warnings, remote protocol |
+| `Sources/CaptureBridge` | Blackmagic and NDI input |
+| `Sources/SermonMedia` | Recording, trimming, Companion server |
+| `Sources/SermonRecord` | The app's screens |
+| `companion-module` | The Companion module |
