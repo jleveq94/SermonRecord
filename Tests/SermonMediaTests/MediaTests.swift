@@ -139,8 +139,8 @@ final class MediaTests: XCTestCase {
         XCTAssertFalse(hasFile)
     }
 
-    func testMissingDriversAreReported() {
-        XCTAssertFalse(DeckLinkSource.isDriverInstalled)
+    func testMissingDriversAreReported() throws {
+        try XCTSkipIf(DeckLinkSource.isDriverInstalled, "Desktop Video is installed here")
         XCTAssertEqual(DeckLinkSource.deviceNames(), [])
         XCTAssertThrowsError(try DeckLinkSource(deviceName: "x", mode: 0).start(with: CapturePipeline()))
         if !NDISource.isRuntimeInstalled { XCTAssertThrowsError(try NDISource(sourceName: "x").start(with: CapturePipeline())) }

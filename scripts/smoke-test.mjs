@@ -1,0 +1,121 @@
+// Runs the built app with a test pattern and a service due in the next minute, controls it the way Companion does,
+// and checks that it records by itself. Usage: node scripts/smoke-test.mjs <screenshot folder>
+import { spawn, execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import net from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { LineReader } from '../companion-module/src/protocol.js'
+
+const shots = process.argv[2] ?? 'build/screenshots'
+mkdirSync(shots, { recursive: true })
+const root = mkdtempSync(join(tmpdir(), 'sermonrecord-'))
+const data = join(root, 'data')
+const movies = join(root, 'movies')
+const backup = join(root, 'backup')
+mkdirSync(data)
+mkdirSync(backup)
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+const check = (ok, text) => {
+	if (!ok) throw new Error(text)
+	console.log('ok:', text)
+}
+
+const start = new Date(Math.ceil((Date.now() + 25_000) / 60_000) * 60_000)
+const stop = new Date(start.getTime() + 60_000)
+const time = (d) => ({ minutes: d.getHours() * 60 + d.getMinutes() })
+const weekly = { id: crypto.randomUUID(), name: 'Sunday Service', weekday: ((start.getDay() + 2) % 7) + 1, start: { minutes: 540 }, end: { minutes: 630 }, isEnabled: true }
+writeFileSync(join(data, 'schedule.json'), JSON.stringify({
+	weekly: [weekly],
+	changes: [],
+	specials: [{ id: crypto.randomUUID(), name: 'Smoke Test', day: { year: start.getFullYear(), month: start.getMonth() + 1, day: start.getDate() }, start: time(start), end: time(stop) }],
+}))
+writeFileSync(join(data, 'settings.json'), JSON.stringify({
+	source: { testPattern: {} }, folderPath: movies, backupPath: backup, remoteEnabled: true, remotePort: 48772, remotePasscode: 'abc',
+}))
+
+let app
+const launch = (tab) => {
+	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', [], { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_TAB: tab }, stdio: 'inherit' })
+}
+const screenshot = (name) => {
+	try { execFileSync('screencapture', ['-x', join(shots, name + '.png')]) } catch (error) { console.log('no screenshot:', error.message) }
+}
+
+let state = null
+let states = 0
+let socket
+const connect = async () => {
+	for (let i = 0; i < 40; i++) {
+		const ok = await new Promise((done) => {
+			socket = net.connect(48772, '127.0.0.1', () => done(true)).on('error', () => done(false))
+		})
+		if (ok) break
+		await sleep(500)
+	}
+	const reader = new LineReader()
+	socket.on('data', (chunk) => {
+		for (const line of reader.push(chunk)) {
+			const message = JSON.parse(line)
+			if (message.type === 'state') { state = message; states++ } else if (message.type === 'error') console.log('app says:', message.message)
+		}
+	})
+	send({ cmd: 'hello', passcode: 'abc' })
+}
+const send = (message) => socket.write(JSON.stringify(message) + '\n')
+const until = async (test, seconds, text) => {
+	const end = Date.now() + seconds * 1000
+	while (Date.now() < end) {
+		if (state && test(state)) return check(true, text)
+		await sleep(200)
+	}
+	throw new Error(`${text}: timed out. Last state: ${JSON.stringify(state)}`)
+}
+
+try {
+	launch('record')
+	await connect()
+	await until((s) => s.videoOK, 20, 'the app is running and shows video')
+	check(state.nextName === 'Smoke Test' && !state.recording, 'the next service is reported')
+	send({ cmd: 'set_details', title: 'Test Sermon', speaker: 'Test Speaker' })
+	await until((s) => s.title === 'Test Sermon', 5, 'Companion can set the title')
+
+	await until((s) => s.recording && s.elapsedSeconds > 3, 100, 'the schedule started recording')
+	screenshot('record')
+	check(state.serviceName === 'Smoke Test' && state.remainingSeconds > 0, 'time left is reported')
+	await until((s) => !s.recording, 75, 'the schedule stopped recording')
+	await sleep(3000)
+	check(!state.recording, 'it stayed stopped')
+	const base = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')} - Test Sermon - Test Speaker (full recording).mov`
+	check(readdirSync(movies).includes(base), 'the file is named from the sermon details')
+	check(readdirSync(backup).includes(base), 'the backup copy was made')
+	const seconds = JSON.parse(readFileSync(join(data, 'library.json')))[0].duration
+	check(Math.abs(seconds - 60) < 3, `the recording is ${seconds.toFixed(1)} seconds long`)
+
+	send({ cmd: 'record_toggle' })
+	await until((s) => s.recording && s.elapsedSeconds >= 2, 10, 'Companion can start recording')
+	send({ cmd: 'record_stop' })
+	await until((s) => !s.recording, 5, 'Companion can stop recording')
+	send({ cmd: 'skip_next_toggle' })
+	await until((s) => s.nextSkipped && s.nextName === 'Sunday Service', 5, 'Companion can skip the next service')
+	const before = states
+	await sleep(3000)
+	check(states > before, 'status updates keep coming')
+
+	for (const tab of ['library', 'schedule']) {
+		app.kill('SIGKILL')
+		await sleep(1000)
+		launch(tab)
+		await sleep(6000)
+		check(app.exitCode === null, `the ${tab} screen opens`)
+		screenshot(tab)
+	}
+	console.log('Smoke test passed')
+} catch (error) {
+	screenshot('failure')
+	console.log(`error: ${error.message}`)
+	process.exitCode = 1
+} finally {
+	app?.kill('SIGKILL')
+	socket?.destroy()
+}

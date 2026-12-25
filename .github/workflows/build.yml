@@ -21,6 +21,20 @@ jobs:
         run: |
           set -o pipefail
           scripts/build-app.sh 2>&1 | tee build.log
+      - name: Run the app
+        run: |
+          set -o pipefail
+          node scripts/smoke-test.mjs build/screenshots 2>&1 | tee smoke.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: ignore
+      - name: Summary
+        run: |
+          echo "::notice::$(grep -h 'Executed .* tests' test.log | tail -1) / $(grep -c '^ok:' smoke.log) app checks / $(lipo -archs build/SermonRecord.app/Contents/MacOS/SermonRecord)"
+          grep -h '^ok:.*seconds long' smoke.log | sed 's/^/::notice::/'
       - name: Zip
         run: ditto -c -k --keepParent build/SermonRecord.app SermonRecord.zip
       - uses: actions/upload-artifact@v4
@@ -30,7 +44,22 @@ jobs:
       - name: Show errors on the commit
         if: failure()
         run: |
-          grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
+          grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log smoke.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
+  ndi:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install --cask libndi
+      - name: Record a live NDI stream
+        run: |
+          set -o pipefail
+          file -b /usr/local/lib/libndi.dylib | head -1
+          REQUIRE_NDI=1 swift test --filter NDITests 2>&1 | tee ndi.log
+      - name: Show errors on the commit
+        if: failure()
+        run: |
+          grep -hE 'error:|Fatal error|unexpected exit' ndi.log | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
   companion:
     runs-on: ubuntu-latest
     steps:
