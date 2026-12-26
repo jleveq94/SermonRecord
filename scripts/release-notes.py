@@ -42,7 +42,7 @@ def main():
         return print(f"{tag}: {title}")
     print(f"""{notes}
 
-**Install:** download **SermonRecord.dmg** below, open it, and drag SermonRecord onto Applications. Then double-click **Allow SermonRecord to Open**. Needs macOS 14 or later, on Apple Silicon or Intel. The Companion module and its readme are separate files.""")
+**Install:** download **SermonRecord.dmg** below, open it, and drag SermonRecord onto Applications. Then double-click **Allow SermonRecord to Open**. Needs macOS 14 or later, on Apple Silicon or Intel. The Companion modules and their readmes are separate files.""")
 
 
 main()

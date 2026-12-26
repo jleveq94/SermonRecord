@@ -11,10 +11,11 @@ struct SettingsView: View {
             VideoSettings().tabItem { Label("Video", systemImage: "video") }
             SoundSettings().tabItem { Label("Sound", systemImage: "speaker.wave.2") }
             FileSettings().tabItem { Label("Files", systemImage: "folder") }
+            PlanningCenterSettings().tabItem { Label("Planning Center", systemImage: "calendar") }
             RemoteSettings().tabItem { Label("Companion", systemImage: "square.grid.3x3") }
             SupportSettings().tabItem { Label("Support", systemImage: "lifepreserver") }
         }
-        .frame(width: 560)
+        .frame(width: 600)
     }
 }
 
@@ -213,7 +214,7 @@ private struct SupportSettings: View {
                 Button("Save Troubleshooting Log…") { model.saveLog() }
                 Button("Show Log Files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.log.file]) }
             } header: { Text("Troubleshooting") } footer: {
-                Text("SermonRecord keeps a log of what it does: sources, recordings, warnings and errors, along with details about this Mac. It stays on this Mac until you save it and send it to someone. It has no video, sound or passcode, but it does include sermon titles, file names and the names of your video sources and sound devices.")
+                Text("SermonRecord keeps a log of what it does: sources, recordings, warnings and errors, along with details about this Mac. It stays on this Mac until you save it and send it to someone. It has no video, sound, passcode or Planning Center token, but it does include service names, sermon titles, speaker names, file names and the names of your video sources and sound devices.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

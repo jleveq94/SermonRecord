@@ -82,6 +82,7 @@ struct DetailsEditor: View {
     @Environment(\.dismiss) private var dismiss
     let recording: Recording
     @State private var details: SermonDetails
+    @State private var isLookingUp = false
 
     init(recording: Recording) {
         self.recording = recording
@@ -98,6 +99,10 @@ struct DetailsEditor: View {
             }
             Text("The files are renamed to match.").font(.caption).foregroundStyle(.secondary)
             HStack {
+                if recording.plan != nil, model.settings.planningCenter.isConnected {
+                    Button("Use Planning Center") { lookUp() }.disabled(isLookingUp)
+                    if isLookingUp { ProgressView().controlSize(.small) }
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") {
@@ -107,5 +112,13 @@ struct DetailsEditor: View {
             }
         }
         .padding(20).frame(width: 440)
+    }
+
+    private func lookUp() {
+        isLookingUp = true
+        Task {
+            do { details = try await model.plannedDetails(of: recording).completed(from: details) } catch { model.errorMessage = error.localizedDescription }
+            isLookingUp = false
+        }
     }
 }

@@ -2,18 +2,26 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
-## v1.4.0: Church Community Builder events in Companion
+## v1.4.0: Planning Center, and Church Community Builder for Companion
 
-SermonRecord itself is the same as v1.3.0.
+**New: Planning Center**
+- Connect to Planning Center Services in the new Planning Center tab in Settings. SermonRecord only reads your plans and never changes them.
+- Record at the service times in your plans, starting a few minutes early and stopping a few minutes late. Your weekly services are still used when there is no matching plan, and changes you make by hand always win.
+- The sermon title, speaker and scripture are filled in from the plan. Anything you type yourself is kept.
+- Title added after the service? In Recordings, choose More > Title and Speaker, then Use Planning Center.
+- A warning appears if Planning Center can't be read for a while. The last known times are still recorded.
 
-**New**
+**New: Church Community Builder**
 - A separate Bitfocus Companion module for Church Community Builder (Pushpay ChMS), attached below. It shows the current and next events, countdowns and attendance on buttons, and you can use them in titles. It can also look up other values, such as an answer from a form.
 - It only reads from Church Community Builder, and it works without SermonRecord.
 
 **Good to know**
-- It needs an API user, which an administrator creates in Church Community Builder. The attached readme explains how.
-- Only approved public events appear.
-- Not yet tested with a real church account or inside Companion.
+- Neither one has been tested with a real church account yet, and the Church Community Builder module hasn't been tested inside Companion. Check the Schedule tab before you rely on Planning Center for a service.
+- Planning Center needs a Personal Access Token. It gives the same access as signing in, so create it with an account that can only view plans. It is kept in the Mac's keychain.
+- After you update the app, macOS may ask for permission to use the token. Choose Always Allow. Until then, the last known times are used.
+- Changes to the times in Planning Center are not picked up while a recording is running. To make it stop later, choose Change in the Schedule tab.
+- The troubleshooting log now also includes the services, sermon titles and speakers from your plans. It never includes the token.
+- Church Community Builder needs an API user, which an administrator creates. The attached readme explains how. Only approved public events appear.
 
 ## v1.3.0: Choose your sound device
 

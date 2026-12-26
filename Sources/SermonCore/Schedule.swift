@@ -72,6 +72,16 @@ public struct Occurrence: Hashable, Identifiable, Sendable {
     public var isSpecial: Bool
     public var isSkipped: Bool
     public var isChanged: Bool
+    /// The matching service in Planning Center, whichever of the two the times come from.
+    public var planned: PlannedService?
+    /// The times come from Planning Center.
+    public var isPlanned = false
+    /// Occurrences that this one takes the place of. If one of them was recorded, this one was too.
+    public var replaces: Set<String> = []
+    public func isHandled(in handled: Set<String>) -> Bool { handled.contains(id) || !handled.isDisjoint(with: replaces) }
+    /// Whether this is the same service with somewhat different times, rather than one that follows it.
+    func matches(_ start: Date, _ end: Date) -> Bool { overlap(start, end) >= min(self.end.timeIntervalSince(self.start), end.timeIntervalSince(start)) / 2 }
+    func overlap(_ start: Date, _ end: Date) -> Double { min(self.end, end).timeIntervalSince(max(self.start, start)) }
     /// Stays the same when the times are edited, so a finished service is never recorded twice.
     public var id: String { "\(serviceID.uuidString)|\(day.text)" }
 }
@@ -80,13 +90,32 @@ public struct Schedule: Codable, Equatable, Sendable {
     public var weekly: [WeeklyService]
     public var specials: [SpecialService]
     public var changes: [DateChange]
-    public init(weekly: [WeeklyService] = [], specials: [SpecialService] = [], changes: [DateChange] = []) {
-        self.weekly = weekly; self.specials = specials; self.changes = changes
+    /// From Planning Center.
+    public var planned: [PlannedService]
+    /// Whether to record at the times in Planning Center, or only use its sermon details.
+    public var recordsPlanned: Bool
+    public init(weekly: [WeeklyService] = [], specials: [SpecialService] = [], changes: [DateChange] = [],
+                planned: [PlannedService] = [], recordsPlanned: Bool = true) {
+        self.weekly = weekly; self.specials = specials; self.changes = changes; self.planned = planned; self.recordsPlanned = recordsPlanned
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        weekly = try c.decode([WeeklyService].self, forKey: .weekly)
+        specials = try c.decode([SpecialService].self, forKey: .specials)
+        changes = try c.decode([DateChange].self, forKey: .changes)
+        // Added in version 1.4. These come back by themselves, so a problem here must not lose the rest.
+        planned = (try? c.decodeIfPresent([PlannedService].self, forKey: .planned)) ?? []
+        recordsPlanned = (try? c.decodeIfPresent(Bool.self, forKey: .recordsPlanned)) ?? true
     }
 
     /// Windows that overlap the given range, in start order.
+    ///
+    /// When a service is both in Planning Center and in this app, it appears once. Special services and dates that
+    /// someone changed or skipped by hand win over Planning Center, which wins over the usual weekly times.
     public func occurrences(from: Date, to: Date, calendar: Calendar, includeSkipped: Bool = false) -> [Occurrence] {
         var result: [Occurrence] = []
+        var fromPlans: [Occurrence] = []
         func add(_ id: UUID, _ name: String, _ day: Day, _ start: TimeOfDay, _ end: TimeOfDay,
                  special: Bool, skipped: Bool, changed: Bool) {
             guard start != end, let s = day.date(at: start, calendar: calendar),
@@ -95,7 +124,6 @@ public struct Schedule: Codable, Equatable, Sendable {
                 guard let next = calendar.date(byAdding: .day, value: 1, to: e) else { return }
                 e = next
             }
-            guard e > from, s < to, includeSkipped || !skipped else { return }
             result.append(Occurrence(serviceID: id, day: day, name: name, start: s, end: e,
                                      isSpecial: special, isSkipped: skipped, isChanged: changed))
         }
@@ -121,7 +149,63 @@ public struct Schedule: Codable, Equatable, Sendable {
         for s in specials {
             add(s.id, s.name, s.day, s.start, s.end, special: true, skipped: false, changed: false)
         }
+        for p in planned where p.start < p.end {
+            var o = Occurrence(serviceID: p.id, day: Day(p.start, calendar: calendar), name: p.name, start: p.start, end: p.end,
+                               isSpecial: false, isSkipped: false, isChanged: false, planned: p, isPlanned: true)
+            switch changes.last(where: { $0.serviceID == p.id && $0.day == o.day })?.kind {
+            case .skipped: (o.isSkipped, o.isChanged) = (true, true)
+            case .times(let start, let end):
+                guard start != end, let s = o.day.date(at: start, calendar: calendar), var e = o.day.date(at: end, calendar: calendar) else { break }
+                if end < start { e = calendar.date(byAdding: .day, value: 1, to: e) ?? e }
+                (o.start, o.end, o.isChanged) = (s, e, true)
+            case nil: break
+            }
+            fromPlans.append(o)
+        }
+        combine(&result, with: fromPlans)
+        // Only now, because a service in the range can give way to one that starts just after it.
+        result.removeAll { $0.end <= from || $0.start >= to || ($0.isSkipped && !includeSkipped) }
         return result.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+    }
+
+    private func combine(_ result: inout [Occurrence], with plans: [Occurrence]) {
+        guard !plans.isEmpty else { return }
+        var kept = plans
+        if recordsPlanned {
+            let byHand = result.filter { $0.isSpecial || $0.isChanged }
+            kept.removeAll { plan in byHand.contains { $0.matches(plan.start, plan.end) } }
+            for i in kept.indices {
+                let replaced = result.filter { !$0.isSpecial && !$0.isChanged && $0.matches(kept[i].start, kept[i].end) }
+                kept[i].replaces = Set(replaced.map(\.id))
+            }
+            let replaced = kept.reduce(into: Set<String>()) { $0.formUnion($1.replaces) }
+            result.removeAll { replaced.contains($0.id) }
+        } else { kept = [] }
+        for i in result.indices {
+            let matching = plans.filter { result[i].matches($0.start, $0.end) }
+            result[i].replaces = Set(matching.map(\.id))
+            result[i].planned = matching.max { result[i].overlap($0.start, $0.end) < result[i].overlap($1.start, $1.end) }?.planned
+        }
+        result += kept
+    }
+
+    /// Takes over what was just read from Planning Center.
+    ///
+    /// While something records, only sermon details change, so that a recording never stops early or starts twice.
+    /// A service that has begun stays even if its plan is gone, or its weekly service would start recording instead.
+    public mutating func updatePlanned(_ fetch: PlanningCenterClient.Fetch, now: Date, isRecording: Bool) {
+        let old = Dictionary(planned.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        var new = Dictionary(fetch.services.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        for (id, service) in new {
+            if fetch.plansWithoutDetails.contains(service.planID), let known = old[id], known.details != SermonDetails() { new[id]!.details = known.details }
+        }
+        if isRecording {
+            for i in planned.indices { if let details = new[planned[i].id]?.details { planned[i].details = details } }
+        } else {
+            for (id, service) in old where new[id] == nil && service.start <= now { new[id] = service }
+            let sorted = new.values.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+            if sorted != planned { planned = sorted }
+        }
     }
 
     public mutating func setChange(_ kind: DateChange.Kind?, for occurrence: Occurrence) {
@@ -135,6 +219,7 @@ public struct Schedule: Codable, Equatable, Sendable {
         let day = Day(limit, calendar: calendar)
         specials.removeAll { $0.day < day }
         changes.removeAll { $0.day < day }
+        planned.removeAll { $0.end < limit }
     }
 }
 
@@ -158,12 +243,12 @@ public enum Scheduler {
             .filter { $0.start <= now && now < $0.end }
         if isRecording {
             guard let active else {
-                return open.first { !handled.contains($0.id) }.map(SchedulerAction.adopt) ?? .none
+                return open.first { !$0.isHandled(in: handled) }.map(SchedulerAction.adopt) ?? .none
             }
             return now >= currentEnd(of: active, schedule: schedule, calendar: calendar) ? .stop : .none
         }
         // Not worth starting a file for the last few seconds of a window.
-        return open.first { !handled.contains($0.id) && $0.end.timeIntervalSince(now) > 15 }.map(SchedulerAction.start) ?? .none
+        return open.first { !$0.isHandled(in: handled) && $0.end.timeIntervalSince(now) > 15 }.map(SchedulerAction.start) ?? .none
     }
 
     /// The stop time of a running service, following edits made while it records.
@@ -174,6 +259,6 @@ public enum Scheduler {
 
     public static func next(after now: Date, schedule: Schedule, handled: Set<String>, calendar: Calendar) -> Occurrence? {
         schedule.occurrences(from: now, to: now.addingTimeInterval(60 * 86_400), calendar: calendar)
-            .first { $0.start > now && !handled.contains($0.id) }
+            .first { $0.start > now && !$0.isHandled(in: handled) }
     }
 }

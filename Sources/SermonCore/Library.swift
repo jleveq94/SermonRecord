@@ -5,6 +5,20 @@ public struct SermonDetails: Codable, Hashable, Sendable {
     public init(title: String = "", speaker: String = "", scripture: String = "") {
         self.title = title; self.speaker = speaker; self.scripture = scripture
     }
+
+    /// Fills in the fields that nobody typed in. `filled` is what this filled in before.
+    public mutating func fill(from new: SermonDetails, filled: inout SermonDetails) {
+        for field in [\SermonDetails.title, \.speaker, \.scripture] where self[keyPath: field] == filled[keyPath: field] {
+            self[keyPath: field] = new[keyPath: field]
+            filled[keyPath: field] = new[keyPath: field]
+        }
+    }
+
+    /// These details, with empty fields filled in from others.
+    public func completed(from other: SermonDetails) -> SermonDetails {
+        SermonDetails(title: title.isEmpty ? other.title : title, speaker: speaker.isEmpty ? other.speaker : speaker,
+                      scripture: scripture.isEmpty ? other.scripture : scripture)
+    }
 }
 
 public enum FileNaming {
@@ -69,6 +83,8 @@ public struct Recording: Codable, Identifiable, Hashable, Sendable {
     public var isUnfinished: Bool
     public var trimStart: Double?
     public var trimEnd: Double?
+    /// The plan in Planning Center, if there was one.
+    public var plan: PlanLink?
 
     public init(id: UUID = UUID(), startedAt: Date, serviceName: String, details: SermonDetails, folderPath: String, baseName: String) {
         self.id = id; self.startedAt = startedAt; duration = 0; self.serviceName = serviceName; self.details = details
