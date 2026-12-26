@@ -56,7 +56,8 @@ const connect = async () => {
 	socket.on('data', (chunk) => {
 		for (const line of reader.push(chunk)) {
 			const message = JSON.parse(line)
-			if (message.type === 'state') state = message else if (message.type === 'error') console.log('app says:', message.message)
+			if (message.type === 'state') state = message
+			else if (message.type === 'error') console.log('app says:', message.message)
 		}
 	})
 	send({ cmd: 'hello', passcode: 'abc' })
