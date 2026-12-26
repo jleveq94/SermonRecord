@@ -16,10 +16,22 @@ enum SourceChoice: Codable, Hashable {
     }
 }
 
-struct AppSettings: Codable, Equatable {
-    var source = SourceChoice.none
+struct SourceConfig: Codable, Equatable, Identifiable {
+    var id = UUID()
+    /// What volunteers see, such as "Camera" or "Slides".
+    var name = ""
+    var choice = SourceChoice.none
     /// 0 is automatic.
     var deckLinkMode: UInt32 = 0
+    func label(_ index: Int) -> String { name.isEmpty ? "Source \(index + 1)" : name }
+}
+
+struct AppSettings: Codable, Equatable {
+    static let maxSources = 4
+    var sources = [SourceConfig(name: "Camera")]
+    /// The source whose sound is recorded. Changing the picture never changes the sound.
+    var audioSource: UUID?
+    var scene = SceneLayout()
     var quality = QualityPreset.recommended
     var resolution = ResolutionLimit.source
     var folderPath = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("SermonRecord").path
@@ -29,7 +41,20 @@ struct AppSettings: Codable, Equatable {
     var remotePort: UInt16 = 8771
     var remotePasscode = ""
 
-    init() {}
+    init() { repairScene() }
+
+    private enum OldKeys: String, CodingKey { case source, deckLinkMode }
+
+    /// Makes the layout and sound refer only to sources that exist.
+    mutating func repairScene() {
+        if sources.isEmpty { sources = [SourceConfig(name: "Camera")] }
+        scene.normalize(sources: sources.map(\.id))
+        if !sources.contains(where: { $0.id == audioSource }) { audioSource = sources.first?.id }
+    }
+
+    func label(_ id: UUID?) -> String {
+        sources.firstIndex { $0.id == id }.map { sources[$0].label($0) } ?? "None"
+    }
 
     /// Anything missing, such as a setting added in a later version, keeps its default.
     init(from decoder: Decoder) throws {
@@ -38,7 +63,15 @@ struct AppSettings: Codable, Equatable {
         func read<T: Decodable>(_ key: CodingKeys, _ path: WritableKeyPath<AppSettings, T>) {
             if let value = try? c.decodeIfPresent(T.self, forKey: key) { self[keyPath: path] = value }
         }
-        read(.source, \.source); read(.deckLinkMode, \.deckLinkMode); read(.quality, \.quality); read(.resolution, \.resolution)
+        read(.sources, \.sources); read(.scene, \.scene)
+        audioSource = try? c.decodeIfPresent(UUID.self, forKey: .audioSource)
+        // Version 1.1 had a single source.
+        if !c.contains(.sources), let old = try? decoder.container(keyedBy: OldKeys.self) {
+            sources[0].choice = (try? old.decode(SourceChoice.self, forKey: .source)) ?? .none
+            sources[0].deckLinkMode = (try? old.decode(UInt32.self, forKey: .deckLinkMode)) ?? 0
+        }
+        repairScene()
+        read(.quality, \.quality); read(.resolution, \.resolution)
         read(.folderPath, \.folderPath); read(.cleanupWeeks, \.cleanupWeeks)
         backupPath = try? c.decodeIfPresent(String.self, forKey: .backupPath)
         read(.remoteEnabled, \.remoteEnabled); read(.remotePort, \.remotePort); read(.remotePasscode, \.remotePasscode)

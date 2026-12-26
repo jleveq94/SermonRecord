@@ -14,6 +14,15 @@ struct MessageError: LocalizedError {
 final class AppModel {
     struct Job: Equatable { var label: String; var progress: Double }
 
+    private struct Connection {
+        var config: SourceConfig
+        var isConnected = false
+        var since = hostSeconds()
+        var nextAttempt = 0.0
+        var error: String?
+        var lastFormat = ""
+    }
+
     static let shared = AppModel()
 
     // Saved
@@ -23,7 +32,12 @@ final class AppModel {
     private var handled: Set<String> { didSet { storage.save(handled, as: "handled") } }
 
     // Live
-    private(set) var status = CapturePipeline.Status()
+    struct SourceState: Equatable { var hasVideo = false; var error: String?; var format = "" }
+
+    /// The main source's picture and the chosen source's sound.
+    private(set) var status = SourceInput.Status()
+    private(set) var sourceStates: [UUID: SourceState] = [:]
+    private(set) var inputs: [UUID: SourceInput] = [:]
     private(set) var hasVideo = false
     private(set) var issues: [HealthIssue] = []
     private(set) var now = Date()
@@ -49,11 +63,12 @@ final class AppModel {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var tickCount = 0
     @ObservationIgnored private var activity: NSObjectProtocol?
-    @ObservationIgnored private var sourceError: String?
-    @ObservationIgnored private var isConnected = false
-    @ObservationIgnored private var connectedAt = hostSeconds()
+    @ObservationIgnored private var connections: [UUID: Connection] = [:]
+    @ObservationIgnored private var recentFailures: [Double] = []
+    @ObservationIgnored private var continuesAfterFinish = false
+    @ObservationIgnored private var nextStatusLog = 0.0
+    @ObservationIgnored let log: EventLog
     @ObservationIgnored private var recordingSince = 0.0
-    @ObservationIgnored private var nextConnectAttempt = 0.0
     @ObservationIgnored private var nextStartAttempt = 0.0
     @ObservationIgnored private var nextBackupAttempt = 0.0
     @ObservationIgnored private var isBackingUp = false
@@ -62,6 +77,7 @@ final class AppModel {
     @ObservationIgnored private var recordingProblem: HealthIssue?
 
     private init() {
+        log = EventLog(folder: storage.folder)
         settings = storage.load("settings", default: AppSettings())
         schedule = storage.load("schedule", default: Schedule())
         recordings = storage.load("library", default: [])
@@ -74,6 +90,9 @@ final class AppModel {
         guard timer == nil else { return }
         // Keep the Mac awake for as long as the app is open, so that scheduled recordings always start.
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Waiting for scheduled recordings")
+        log.write("app", "Opened. " + SystemReport.summary())
+        log.write("settings", describe(settings))
+        storage.save(settings, as: "settings") // keeps settings converted from an older version
         recoverUnfinished()
         schedule.removeOutdated(now: Date(), calendar: calendar)
         let recent = Day(Date().addingTimeInterval(-14 * 86_400), calendar: calendar).text
@@ -81,6 +100,7 @@ final class AppModel {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         remote.onCommand = { [weak self] in try self?.perform($0) }
         applyRemoteSettings()
+        syncInputs()
         let timer = Timer(timeInterval: 0.1, repeats: true) { _ in MainActor.assumeIsolated { AppModel.shared.tick() } }
         RunLoop.main.add(timer, forMode: .common) // keeps running while a menu is open
         self.timer = timer
@@ -90,6 +110,7 @@ final class AppModel {
     private func recoverUnfinished() {
         for index in recordings.indices where recordings[index].isUnfinished {
             recordings[index].isUnfinished = false
+            log.write("recording", "Recovered after an unexpected exit: \(recordings[index].baseName)")
             let id = recordings[index].id, url = recordings[index].url(.full)
             Task {
                 if let seconds = await Exporter.duration(url) { update(id) { $0.duration = seconds } }
@@ -101,12 +122,14 @@ final class AppModel {
     private func settingsChanged(from old: AppSettings) {
         guard settings != old else { return }
         storage.save(settings, as: "settings")
-        if settings.source != old.source || settings.deckLinkMode != old.deckLinkMode {
-            pipeline.disconnect()
-            isConnected = false
-            sourceError = nil
-            nextConnectAttempt = 0
+        var repaired = settings
+        repaired.repairScene()
+        if repaired != settings {
+            settings = repaired // runs this again with the repaired settings
+            return
         }
+        log.write("settings", describe(settings))
+        syncInputs()
         if settings.backupPath != old.backupPath {
             backupMessage = nil
             nextBackupAttempt = 0
@@ -120,8 +143,7 @@ final class AppModel {
     private func tick() {
         let host = hostSeconds()
         tickCount += 1
-        connectIfNeeded(host)
-        status = pipeline.readStatus()
+        readSources(host)
         guard tickCount % 5 == 1 else { return }
 
         now = Date()
@@ -130,6 +152,7 @@ final class AppModel {
         if let recorder {
             recorder.tick(now: host)
             recorderStats = recorder.stats
+            if recorderStats.duration > 300 { recentFailures = [] }
             if let error = recorderStats.error, !isFinishing { recordingFailed(error) }
         }
         if tickCount % 20 == 1 { measureDisk() }
@@ -142,29 +165,79 @@ final class AppModel {
         }
         backUpIfNeeded(host)
         publishRemoteState()
+        logStatus(host)
     }
 
-    // MARK: Video source
+    // MARK: Video sources
 
-    private func connectIfNeeded(_ host: Double) {
-        guard !isConnected, host >= nextConnectAttempt else { return }
-        nextConnectAttempt = host + 5
-        let source: CaptureSource
-        switch settings.source {
-        case .none: return
-        case .deckLink(let name): source = DeckLinkSource(deviceName: name, mode: settings.deckLinkMode)
-        case .ndi(let name): source = NDISource(sourceName: name)
-        case .testPattern: source = TestPatternSource()
+    var hasSource: Bool { settings.sources.contains { $0.choice != .none } }
+
+    /// Makes the open inputs match the settings, leaving unchanged ones running.
+    private func syncInputs() {
+        guard timer != nil || connections.isEmpty else { return }
+        for (id, connection) in connections {
+            let config = settings.sources.first { $0.id == id }
+            if config == nil || config!.choice != connection.config.choice || config!.deckLinkMode != connection.config.deckLinkMode {
+                pipeline.removeInput(id)
+                inputs[id] = nil
+                connections[id] = nil
+                sourceStates[id] = nil
+            }
         }
-        do {
-            try pipeline.connect(source)
-            isConnected = true
-            sourceError = nil
-            connectedAt = host
-        } catch {
-            sourceError = error.localizedDescription
+        for config in settings.sources where connections[config.id] == nil && config.choice != .none {
+            inputs[config.id] = pipeline.addInput(id: config.id)
+            connections[config.id] = Connection(config: config)
+            sourceStates[config.id] = SourceState()
+        }
+        pipeline.setScene(settings.scene, audioSource: settings.audioSource)
+        pipeline.showsSourcePreviews = settings.sources.count > 1
+    }
+
+    private func readSources(_ host: Double) {
+        var program = SourceInput.Status()
+        for (index, config) in settings.sources.enumerated() {
+            guard let input = inputs[config.id], var connection = connections[config.id] else { continue }
+            if !connection.isConnected, host >= connection.nextAttempt {
+                connection.nextAttempt = host + 5
+                let oldError = connection.error
+                do {
+                    if let source = makeSource(config, index: index) { try input.connect(source) }
+                    connection.isConnected = true
+                    connection.since = hostSeconds()
+                    connection.error = nil
+                    log.write("source", "\(config.label(index)): connected to \(config.choice.label)")
+                } catch {
+                    connection.error = error.localizedDescription
+                    if oldError != connection.error { log.write("source", "\(config.label(index)): \(describeError(error))") }
+                }
+            }
+            let now = input.readStatus()
+            var state = SourceState(hasVideo: now.lastVideo.map { host - $0 < 3 } ?? false, error: connection.error)
+            state.format = state.hasVideo ? Self.formatText(now) : ""
+            if state.format != connection.lastFormat {
+                log.write("source", "\(config.label(index)): " + (state.hasVideo ? "receiving \(now.width)x\(now.height) at \(now.frameRate)" : "video stopped"))
+                connection.lastFormat = state.format
+            }
+            connections[config.id] = connection
+            if sourceStates[config.id] != state { sourceStates[config.id] = state }
+            if config.id == settings.scene.main {
+                (program.lastVideo, program.width, program.height, program.frameRate) = (now.lastVideo, now.width, now.height, now.frameRate)
+            }
+            if config.id == settings.audioSource { (program.left, program.right, program.lastLoudAudio) = (now.left, now.right, now.lastLoudAudio) }
+        }
+        if status != program { status = program }
+    }
+
+    private func makeSource(_ config: SourceConfig, index: Int) -> CaptureSource? {
+        switch config.choice {
+        case .none: return nil
+        case .deckLink(let name): return DeckLinkSource(deviceName: name, mode: config.deckLinkMode)
+        case .ndi(let name): return NDISource(sourceName: name)
+        case .testPattern: return TestPatternSource(variant: index % 2)
         }
     }
+
+    func changeScene(_ change: (inout SceneLayout) -> Void) { change(&settings.scene) }
 
     // MARK: Recording
 
@@ -199,6 +272,7 @@ final class AppModel {
             guard host >= nextStartAttempt else { return }
             do { try startRecording(occurrence) } catch {
                 nextStartAttempt = host + 10
+                log.write("recording", "Scheduled start failed: \(describeError(error))")
                 recordingProblem = HealthIssue(id: "start", severity: .critical, title: "The scheduled recording couldn't start", advice: error.localizedDescription)
             }
         }
@@ -206,7 +280,7 @@ final class AppModel {
 
     func startRecording(_ occurrence: Occurrence? = nil) throws {
         guard !isRecording, !isFinishing else { throw MessageError("Already recording") }
-        guard settings.source != .none else { throw MessageError("Choose a video source in Settings first.") }
+        guard hasSource else { throw MessageError("Choose a video source in Settings first.") }
         measureDisk()
         if let freeBytes, freeBytes < Health.criticalFreeBytes { throw MessageError("The disk is full.") }
         let folder = URL(fileURLWithPath: settings.folderPath, isDirectory: true)
@@ -221,7 +295,13 @@ final class AppModel {
         let start = Date()
         var recording = Recording(startedAt: start, serviceName: occurrence?.name ?? "", details: draft, folderPath: folder.path, baseName: "")
         recording.baseName = freeName(for: recording)
-        let recorder = Recorder(url: recording.url(.full), quality: settings.quality, resolution: settings.resolution)
+        let mode = Recorder.Mode(rawValue: min(recentFailures.count, 2)) ?? .h264
+        let recorder = Recorder(url: recording.url(.full), quality: settings.quality, resolution: settings.resolution, mode: mode)
+        nextStatusLog = 0
+        let cause = occurrence == nil ? "by hand" : "by schedule"
+        let input = "source \(status.width)x\(status.height) at \(status.frameRate), layout \(settings.scene.mode.rawValue)"
+        let output = "mode \(mode), \(settings.quality.rawValue), \(settings.resolution.rawValue)"
+        log.write("recording", "Started \(recording.baseName) \(cause). \(input). \(output). Free: \(freeBytes ?? -1) bytes")
         self.recorder = recorder
         recorderStats = Recorder.Stats()
         recordingSince = hostSeconds()
@@ -234,48 +314,77 @@ final class AppModel {
     }
 
     func stopRecording() {
-        guard let recorder, let recording = current, !isFinishing else { return }
+        // Pressing Stop while an interrupted recording is being continued means stop for good.
+        continuesAfterFinish = false
         if let activeOccurrence { handled.insert(activeOccurrence.id) }
+        finishRecording()
+    }
+
+    private func finishRecording() {
+        guard let recorder, let recording = current, !isFinishing else { return }
         isFinishing = true
         pipeline.setRecorder(nil)
         Task {
             let hasFile = await recorder.finish()
             let measured = hasFile ? await Exporter.duration(recording.url(.full)) : nil
-            if hasFile {
+            let stats = recorder.stats
+            log.write("recording", "Finished \(recording.baseName): \(measured ?? stats.duration) seconds, \(stats.droppedFrames) frames dropped, error: \(stats.error ?? "none")")
+            // A failure right at the start can leave a file that holds nothing.
+            if hasFile, measured != nil || stats.duration > 1 {
                 update(recording.id) {
-                    $0.duration = measured ?? recorder.stats.duration
+                    $0.duration = measured ?? stats.duration
                     $0.serviceName = self.current?.serviceName ?? $0.serviceName
                     $0.isUnfinished = false
                 }
-                let details = draft
-                do { try rename(recording.id, details: details) } catch { errorMessage = error.localizedDescription }
-                draft = SermonDetails()
+                do { try rename(recording.id, details: draft) } catch { errorMessage = error.localizedDescription }
+                if !continuesAfterFinish { draft = SermonDetails() }
             } else {
                 recordings.removeAll { $0.id == recording.id }
-                if recorder.stats.error == nil { errorMessage = "Nothing was recorded because no video arrived." }
+                if stats.error == nil { errorMessage = "Nothing was recorded because no video arrived." }
             }
+            let occurrence = activeOccurrence
             self.recorder = nil
             current = nil
             activeOccurrence = nil
             isFinishing = false
             nextBackupAttempt = 0
+            if continuesAfterFinish { continueRecording(occurrence) }
         }
     }
 
-    /// Saves what there is. If the schedule still wants a recording, a new file starts a few seconds later.
+    /// Saves what there is and carries on in a new file straight away, encoding more simply each time it fails.
     private func recordingFailed(_ error: String) {
-        let service = activeOccurrence
-        stopRecording()
-        if let service { handled.remove(service.id) }
-        nextStartAttempt = hostSeconds() + 10
+        let host = hostSeconds()
+        recentFailures = recentFailures.filter { host - $0 < 600 } + [host]
+        log.write("recording", "FAILED after \(recorderStats.duration) seconds: \(error). Failure \(recentFailures.count) in ten minutes.")
         recordingProblem = HealthIssue(id: "recorder", severity: .critical, title: "The recording was interrupted", advice: error)
+        // Several failures in a row won't be fixed by trying faster.
+        let isHopeless = recentFailures.count > 5
+        continuesAfterFinish = !isHopeless
+        if isHopeless { nextStartAttempt = host + 30 }
+        finishRecording()
+    }
+
+    private func continueRecording(_ occurrence: Occurrence?) {
+        continuesAfterFinish = false
+        let problem = recordingProblem
+        do {
+            try startRecording(occurrence)
+            recordingProblem = HealthIssue(id: "recorder", severity: .critical, title: "The recording was interrupted, and continues in a new file",
+                                           advice: "Nothing needs to be done now. Details: \(problem?.advice ?? "")")
+        } catch {
+            log.write("recording", "Couldn't continue: \(describeError(error))")
+            recordingProblem = problem
+        }
     }
 
     func finishBeforeQuitting() async {
         stopRecording()
         while isFinishing { try? await Task.sleep(for: .milliseconds(100)) }
-        pipeline.disconnect()
+        for id in inputs.keys { pipeline.removeInput(id) }
         remote.stop()
+        log.write("app", "Closed")
+        _ = log.contents() // waits until everything is written
     }
 
     // MARK: Schedule changes
@@ -361,7 +470,11 @@ final class AppModel {
         Task {
             do {
                 try await work(recording) { value in Task { @MainActor in if self.jobs[id] != nil { self.jobs[id]?.progress = value } } }
-            } catch { errorMessage = error.localizedDescription }
+                log.write("export", "Done: \(label)")
+            } catch {
+                log.write("export", "FAILED: \(label) \(describeError(error))")
+                errorMessage = error.localizedDescription
+            }
             jobs[id] = nil
             nextBackupAttempt = 0
         }
@@ -417,8 +530,10 @@ final class AppModel {
             switch result {
             case .success:
                 if settings.backupPath == path { update(recording.id) { $0.backedUp.insert(kind) } }
+                log.write("backup", "Copied \(source.lastPathComponent)")
                 backupMessage = nil
             case .failure(let error):
+                if backupMessage != error.localizedDescription { log.write("backup", "Waiting: \(describeError(error))") }
                 backupMessage = error.localizedDescription
                 nextBackupAttempt = hostSeconds() + 60
             }
@@ -442,23 +557,35 @@ final class AppModel {
         var input = HealthInput()
         input.isRecording = isRecording
         input.isStartingSoon = next.map { $0.start.timeIntervalSince(now) < 15 * 60 } ?? false
-        input.sourceChosen = settings.source != .none
-        input.sourceError = sourceError
-        input.secondsWithoutVideo = host - (status.lastVideo ?? connectedAt)
+        let main = settings.scene.main.flatMap { connections[$0] }
+        input.sourceChosen = main != nil
+        input.sourceError = main?.error
+        input.secondsWithoutVideo = host - (status.lastVideo ?? main?.since ?? host)
+        if settings.sources.count > 1 { input.sourceName = settings.label(settings.scene.main) }
+        for id in Set([settings.scene.visibleInset, settings.audioSource].compactMap { $0 }) where id != settings.scene.main {
+            let hasVideo = sourceStates[id]?.hasVideo ?? false
+            let waited = host - (connections[id]?.since ?? 0)
+            if !hasVideo, waited > 3 { input.otherSourcesDown.append(settings.label(id)) }
+        }
         if isRecording { input.secondsOfSilence = host - max(status.lastLoudAudio ?? 0, recordingSince) }
         input.freeBytes = freeBytes
         input.bytesPerHour = estimatedBytesPerHour
         if let end = recordingEnd { input.hoursNeeded = max(end.timeIntervalSince(now) / 3600, 0.25) }
         else if let next { input.hoursNeeded = next.end.timeIntervalSince(next.start) / 3600 }
         // Dropped frames in roughly the last 30 seconds.
-        dropHistory.append(recorderStats.droppedFrames)
+        dropHistory.append(recorderStats.droppedFrames + pipeline.skippedFrames)
         if dropHistory.count > 60 { dropHistory.removeFirst() }
-        input.recentDroppedFrames = (dropHistory.last ?? 0) - (dropHistory.first ?? 0)
+        input.recentDroppedFrames = max(0, (dropHistory.last ?? 0) - (dropHistory.first ?? 0))
 
         var found = Health.evaluate(input)
         if let recordingProblem { found.insert(recordingProblem, at: 0) }
         if let backupMessage { found.append(HealthIssue(id: "backup", severity: .warning, title: "Backup is waiting", advice: backupMessage)) }
-        if found != issues { issues = found }
+        if found != issues {
+            let old = Set(issues.map(\.title)), new = Set(found.map(\.title))
+            for issue in found where !old.contains(issue.title) { log.write("warning", "\(issue.title): \(issue.advice)") }
+            for title in old.subtracting(new) { log.write("warning", "Cleared: \(title)") }
+            issues = found
+        }
 
         let critical = found.filter { $0.severity == .critical && (isRecording || input.isStartingSoon || $0.id == "start" || $0.id == "recorder") }
         for issue in critical where !announced.contains(issue.id) { announce(issue) }
@@ -483,6 +610,11 @@ final class AppModel {
     }
 
     private func perform(_ command: RemoteCommand) throws {
+        func source(_ number: Int) throws -> UUID {
+            guard settings.sources.indices.contains(number - 1) else { throw MessageError("There is no source \(number)") }
+            return settings.sources[number - 1].id
+        }
+        log.write("companion", "\(command)")
         switch command {
         case .startRecording: if !isRecording { try startRecording() }
         case .stopRecording: stopRecording()
@@ -495,7 +627,19 @@ final class AppModel {
             if let title { draft.title = title }
             if let speaker { draft.speaker = speaker }
             if let scripture { draft.scripture = scripture }
-        default: break
+        case .setLayout(let mode):
+            guard mode == .single || settings.sources.count > 1 else { throw MessageError("Add a second source in Settings first") }
+            changeScene { $0.mode = mode }
+        case .swapSources: changeScene { $0.swap() }
+        case .setMainSource(let number):
+            let id = try source(number)
+            changeScene { $0.setMain(id) }
+        case .setInsetSource(let number):
+            let id = try source(number)
+            changeScene { $0.setInset(id) }
+        case .setCorner(let corner): changeScene { $0.corner = corner }
+        case .setInsetSize(let size): changeScene { $0.size = size }
+        case .hello, .ping: break
         }
         publishRemoteState()
     }
@@ -530,12 +674,81 @@ final class AppModel {
         }
         state.freeHours = hoursFree.map { ($0 * 10).rounded() / 10 }
         (state.title, state.speaker, state.scripture) = (draft.title, draft.speaker, draft.scripture)
+        state.sources = settings.sources.enumerated().map { .init(name: $1.label($0), ok: sourceStates[$1.id]?.hasVideo ?? false) }
+        func number(_ id: UUID?) -> Int { (settings.sources.firstIndex { $0.id == id } ?? -1) + 1 }
+        let scene = settings.scene
+        (state.layout, state.mainSource, state.insetSource) = (scene.mode, number(scene.main), number(scene.visibleInset))
+        (state.insetCorner, state.insetSize) = (scene.corner, scene.size)
         remote.publish(state)
     }
 
-    var formatText: String {
+    var formatText: String { Self.formatText(status) }
+
+    private static func formatText(_ status: SourceInput.Status) -> String {
         guard status.height > 0 else { return "" }
         let name = status.height >= 2160 ? "4K" : "\(status.height)p"
         return "\(name) \(status.frameRate.formatted(.number.precision(.fractionLength(0...2))))"
+    }
+
+    // MARK: Troubleshooting log
+
+    private func describe(_ settings: AppSettings) -> String {
+        var shown = settings
+        if !shown.remotePasscode.isEmpty { shown.remotePasscode = "(hidden)" }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return (try? encoder.encode(shown)).map { String(decoding: $0, as: UTF8.self) } ?? "?"
+    }
+
+    /// A line of numbers every 15 seconds while recording, and every 5 minutes otherwise.
+    private func logStatus(_ host: Double) {
+        guard host >= nextStatusLog else { return }
+        nextStatusLog = host + (isRecording ? 15 : 300)
+        var parts: [String] = []
+        if isRecording {
+            parts.append("recording " + String(format: "%.1f", recorderStats.duration) + " s, dropped \(recorderStats.droppedFrames)")
+        } else { parts.append("idle") }
+        parts.append("skipped \(pipeline.skippedFrames), sound \(Int(status.left))/\(Int(status.right)) dB, free \((freeBytes ?? 0) / 1_000_000) MB")
+        parts.append(SystemReport.load())
+        for (index, config) in settings.sources.enumerated() {
+            guard let input = inputs[config.id] else { continue }
+            let s = input.peekStatus()
+            var age = "never"
+            if let last = s.lastVideo { age = String(format: "%.2f s ago", host - last) }
+            parts.append("\(config.label(index)): \(s.videoFrames) frames, \(s.audioPackets) sound packets, \(s.clockRestarts) restarts, last frame \(age)")
+        }
+        let text = parts.joined(separator: "; ")
+        log.write("status", text)
+    }
+
+    /// Asks where to save one text file with everything needed to look into a problem.
+    func saveLog() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "SermonRecord Log \(Date().formatted(.iso8601.year().month().day())).txt"
+        panel.message = "The log has no video, sound or passcode. It does include sermon titles, file names and the names of your video sources."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try writeReport(to: url) } catch { errorMessage = "The log couldn't be saved: \(error.localizedDescription)" }
+    }
+
+    func writeReport(to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let scheduleText = (try? encoder.encode(schedule)).map { String(decoding: $0, as: UTF8.self) } ?? "?"
+        var files: [String] = []
+        for r in recordings.prefix(30) {
+            let kinds = r.files.map(\.rawValue).sorted().joined(separator: " ")
+            let copies = r.backedUp.map(\.rawValue).sorted().joined(separator: " ")
+            files.append("\(r.baseName) | \(Int(r.duration)) s | \(size(of: [r])) bytes | files: \(kinds) | backed up: \(copies) | unfinished: \(r.isUnfinished)")
+        }
+        let sections: [(String, String)] = [
+            ("SYSTEM", SystemReport.full(recordingsFolder: settings.folderPath)),
+            ("SETTINGS", describe(settings)),
+            ("SCHEDULE", scheduleText),
+            ("RECORDINGS", files.isEmpty ? "None" : files.joined(separator: "\n")),
+            ("CRASH REPORTS", SystemReport.crashReports()),
+            ("LOG", log.contents()),
+        ]
+        let text = sections.map { "===== \($0.0) =====\n\($0.1)\n" }.joined(separator: "\n")
+        try Data(EventLog.redact(text).utf8).write(to: url, options: .atomic)
     }
 }

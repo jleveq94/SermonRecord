@@ -115,19 +115,19 @@ final class MediaTests: XCTestCase {
     }
 
     func testPipelineWithTestPattern() async throws {
-        let pipeline = CapturePipeline()
-        try pipeline.connect(TestPatternSource(width: 1280, height: 720))
+        let (pipeline, input) = onePipeline()
+        try input.connect(TestPatternSource(width: 1280, height: 720))
         let url = folder.appendingPathComponent("p.mov")
         let recorder = Recorder(url: url, quality: .recommended, resolution: .source)
         pipeline.setRecorder(recorder)
         try await Task.sleep(for: .seconds(4))
-        let status = pipeline.readStatus()
+        let status = input.readStatus()
         XCTAssertEqual(status.height, 720)
         XCTAssertGreaterThan(status.left, -20)
         pipeline.setRecorder(nil)
         let hasFile = await recorder.finish()
         XCTAssertTrue(hasFile)
-        pipeline.disconnect()
+        input.disconnect()
         let info = try await inspect(url)
         XCTAssertEqual(info.video, 4, accuracy: 0.7)
         XCTAssertEqual(info.audio, info.video, accuracy: 0.2)
@@ -142,8 +142,8 @@ final class MediaTests: XCTestCase {
     func testMissingDriversAreReported() throws {
         try XCTSkipIf(DeckLinkSource.isDriverInstalled, "Desktop Video is installed here")
         XCTAssertEqual(DeckLinkSource.deviceNames(), [])
-        XCTAssertThrowsError(try DeckLinkSource(deviceName: "x", mode: 0).start(with: CapturePipeline()))
-        if !NDISource.isRuntimeInstalled { XCTAssertThrowsError(try NDISource(sourceName: "x").start(with: CapturePipeline())) }
+        XCTAssertThrowsError(try DeckLinkSource(deviceName: "x", mode: 0).start(with: onePipeline().1))
+        if !NDISource.isRuntimeInstalled { XCTAssertThrowsError(try NDISource(sourceName: "x").start(with: onePipeline().1)) }
     }
 
     @MainActor
@@ -183,5 +183,98 @@ final class MediaTests: XCTestCase {
         XCTAssertTrue(good.contains("rejected"), good)
         XCTAssertEqual(commands, [.startRecording])
         server.stop()
+    }
+}
+
+/// A pipeline with one source, shown full screen and heard.
+func onePipeline() -> (CapturePipeline, SourceInput) {
+    let pipeline = CapturePipeline(), id = UUID()
+    let input = pipeline.addInput(id: id)
+    var scene = SceneLayout()
+    scene.main = id
+    pipeline.setScene(scene, audioSource: id)
+    return (pipeline, input)
+}
+
+final class PictureInPictureTests: XCTestCase {
+    /// Records a gray main source with a white 4K inset, then reads the pixels back from the finished movie.
+    func testRecordsBothPictures() async throws {
+        let pipeline = CapturePipeline(), a = UUID(), b = UUID()
+        let main = pipeline.addInput(id: a), inset = pipeline.addInput(id: b)
+        var scene = SceneLayout()
+        (scene.main, scene.inset, scene.mode, scene.corner) = (a, b, .pictureInPicture, .topLeft)
+        pipeline.setScene(scene, audioSource: a)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let recorder = Recorder(url: url, quality: .maximum, resolution: .source)
+        pipeline.setRecorder(recorder)
+        let gray = flat(1280, 720, 80), white = flat(3840, 2160, 220)
+        let quiet = [Float](repeating: 0.1, count: 3200)
+        for frame in 0..<90 {
+            if frame == 45 { scene.swap(); pipeline.setScene(scene, audioSource: a) }
+            inset.didReceiveVideo(white, time: Double(frame) / 30, frameRate: 30)
+            main.didReceiveVideo(gray, time: Double(frame) / 30, frameRate: 30)
+            main.didReceiveAudio(quiet, frames: 1600, sampleRate: 48_000, time: Double(frame) / 30)
+            try await Task.sleep(for: .milliseconds(33))
+        }
+        pipeline.setRecorder(nil)
+        let hasFile = await recorder.finish()
+        XCTAssertTrue(hasFile)
+        XCTAssertNil(recorder.stats.error)
+        XCTAssertEqual(pipeline.skippedFrames, 0)
+
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let before = try await generator.image(at: CMTime(seconds: 0.7, preferredTimescale: 600)).image
+        XCTAssertEqual(before.width, 1280)
+        XCTAssertGreaterThan(brightness(before, 0.1, 0.1), 180, "small picture, top left")
+        XCTAssertLessThan(brightness(before, 0.8, 0.8), 110, "main picture")
+        let after = try await generator.image(at: CMTime(seconds: 2.5, preferredTimescale: 600)).image
+        XCTAssertLessThan(brightness(after, 0.1, 0.1), 110, "small picture after swapping")
+        XCTAssertGreaterThan(brightness(after, 0.8, 0.8), 180, "main picture after swapping")
+    }
+
+    private func flat(_ width: Int, _ height: Int, _ luma: UInt8) -> CVPixelBuffer {
+        var result: CVPixelBuffer?
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_422YpCbCr8, [kCVPixelBufferIOSurfacePropertiesKey: [String: Any]()] as CFDictionary, &result)
+        CVPixelBufferLockBaseAddress(result!, [])
+        let base = CVPixelBufferGetBaseAddress(result!)!.assumingMemoryBound(to: UInt8.self)
+        for i in 0..<CVPixelBufferGetDataSize(result!) { base[i] = i % 2 == 0 ? 128 : luma }
+        CVPixelBufferUnlockBaseAddress(result!, [])
+        return result!
+    }
+
+    /// Red value at a position given as fractions from the top left.
+    private func brightness(_ image: CGImage, _ x: Double, _ y: Double) -> Int {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image, in: CGRect(x: -Double(image.width) * x, y: -Double(image.height) * (1 - y), width: Double(image.width), height: Double(image.height)))
+        return Int(pixel[0])
+    }
+}
+
+final class UnevenTimingTests: XCTestCase {
+    /// Frames about a millisecond apart, as a Mac that is catching up after a hiccup delivers them.
+    func testBurstsInEveryMode() async throws {
+        for mode in [Recorder.Mode.normal, .simple, .h264] {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let recorder = Recorder(url: url, quality: .recommended, resolution: .source, mode: mode)
+            var buffer: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 1280, 720, kCVPixelFormatType_422YpCbCr8, [kCVPixelBufferIOSurfacePropertiesKey: [String: Any]()] as CFDictionary, &buffer)
+            for frame in 0..<450 {
+                let time = Double(frame / 10) / 3 + Double(frame % 10) * 0.0012 + Double(frame % 3) * 0.0004
+                recorder.appendVideo(buffer!, time: 9 + time, frameRate: 30)
+                recorder.appendAudio([Float](repeating: 0.1, count: 3200), sampleRate: 48_000, time: 9 + Double(frame) / 30)
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            let hasFile = await recorder.finish()
+            XCTAssertTrue(hasFile)
+            XCTAssertNil(recorder.stats.error, "\(mode)")
+            let length = await Exporter.duration(url)
+            XCTAssertGreaterThan(try XCTUnwrap(length), 14)
+        }
     }
 }

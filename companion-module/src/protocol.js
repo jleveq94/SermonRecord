@@ -34,10 +34,29 @@ export const variableDefinitions = [
 	{ variableId: 'video_format', name: 'Incoming video format' },
 	{ variableId: 'audio_level', name: 'Sound level (dBFS)' },
 	{ variableId: 'free_hours', name: 'Hours of recording that fit on the disk' },
+	{ variableId: 'layout', name: 'Layout (One picture, Picture in picture, Side by side)' },
+	{ variableId: 'main_source', name: 'Main picture: source name' },
+	{ variableId: 'inset_source', name: 'Second picture: source name' },
 	{ variableId: 'title', name: 'Sermon title' },
 	{ variableId: 'speaker', name: 'Speaker' },
 	{ variableId: 'scripture', name: 'Scripture' },
 ]
+
+export const layouts = [
+	{ id: 'single', label: 'One picture' },
+	{ id: 'pip', label: 'Picture in picture' },
+	{ id: 'side_by_side', label: 'Side by side' },
+]
+
+/** Sources are numbered from 1; 0 means none. */
+export function sourceName(state, number) {
+	if (!state || !number) return ''
+	return state.sources?.[number - 1]?.name ?? `Source ${number}`
+}
+
+export function sourceChoices(state) {
+	return [1, 2, 3, 4].map((id) => ({ id, label: state?.sources?.[id - 1] ? `${id}: ${sourceName(state, id)}` : `Source ${id}` }))
+}
 
 export function statusText(state) {
 	if (!state) return 'Offline'
@@ -63,6 +82,9 @@ export function variableValues(state) {
 		video_format: s.videoFormat ?? '',
 		audio_level: s.audioLevel ?? '',
 		free_hours: s.freeHours ?? '',
+		layout: layouts.find((l) => l.id === s.layout)?.label ?? '',
+		main_source: sourceName(state, s.mainSource),
+		inset_source: sourceName(state, s.insetSource),
 		title: s.title ?? '',
 		speaker: s.speaker ?? '',
 		scripture: s.scripture ?? '',
@@ -77,5 +99,12 @@ export const feedbackTests = {
 	no_sound: (s) => !!s && !s.audioOK,
 	next_skipped: (s) => !!s?.nextSkipped,
 	ending_soon: (s, minutes) => !!s?.recording && s.remainingSeconds !== undefined && s.remainingSeconds <= minutes * 60,
+	layout: (s, layout) => s?.layout === layout,
+	main_source: (s, number) => !!s && s.mainSource === Number(number),
+	inset_source: (s, number) => !!s && s.insetSource === Number(number),
+	source_down: (s, number) => {
+		const source = s?.sources?.[Number(number) - 1]
+		return !!source && !source.ok
+	},
 	offline: (s) => !s,
 }

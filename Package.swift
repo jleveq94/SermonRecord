@@ -21,7 +21,7 @@ targets += [
             .linkedFramework("CoreVideo"), .linkedFramework("CoreFoundation"), .linkedFramework("Foundation"),
         ]
     ),
-    .target(name: "SermonMedia", dependencies: ["SermonCore", "CaptureBridge"]),
+    .target(name: "SermonMedia", dependencies: ["SermonCore", "CaptureBridge", "PixelOps"]),
     .executableTarget(name: "SermonRecord", dependencies: ["SermonCore", "SermonMedia", "CaptureBridge"]),
     .target(name: "NDITestSender", path: "Tests/NDITestSender", cxxSettings: [.headerSearchPath("../../Sources/CaptureBridge/vendor/ndi")]),
     .testTarget(name: "SermonMediaTests", dependencies: ["SermonMedia", "SermonCore", "CaptureBridge", "NDITestSender"]),

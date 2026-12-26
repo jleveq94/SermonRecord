@@ -1,5 +1,5 @@
 import { InstanceBase, InstanceStatus, Regex, TCPHelper, combineRgb, runEntrypoint } from '@companion-module/base'
-import { LineReader, feedbackTests, variableDefinitions, variableValues } from './protocol.js'
+import { LineReader, feedbackTests, layouts, sourceChoices, variableDefinitions, variableValues } from './protocol.js'
 
 const WHITE = combineRgb(255, 255, 255)
 const BLACK = combineRgb(0, 0, 0)
@@ -18,6 +18,7 @@ class SermonRecordInstance extends InstanceBase {
 	pingTimer = null
 	lastHeard = 0
 	wrongPasscode = false
+	knownSources = ''
 
 	async init(config) {
 		this.setActionDefinitions(this.actions())
@@ -120,6 +121,13 @@ class SermonRecordInstance extends InstanceBase {
 
 	setState(state) {
 		this.state = state
+		// Show the sources' own names in the action and feedback menus.
+		const names = JSON.stringify(state?.sources?.map((source) => source.name) ?? [])
+		if (state && names !== this.knownSources) {
+			this.knownSources = names
+			this.setActionDefinitions(this.actions())
+			this.setFeedbackDefinitions(this.feedbacks())
+		}
 		this.setVariableValues(variableValues(state))
 		this.checkFeedbacks()
 	}
@@ -128,7 +136,33 @@ class SermonRecordInstance extends InstanceBase {
 
 	actions() {
 		const simple = (name, cmd) => ({ name, options: [], callback: async () => this.send({ cmd }) })
+		const source = { type: 'dropdown', id: 'source', label: 'Source', default: 1, choices: sourceChoices(this.state) }
+		const choose = (name, cmd, label, choices) => ({
+			name,
+			options: [{ type: 'dropdown', id: 'value', label, default: choices[0].id, choices }],
+			callback: async (action) => this.send({ cmd, value: action.options.value }),
+		})
+		const pick = (name, cmd) => ({
+			name,
+			options: [source],
+			callback: async (action) => this.send({ cmd, source: Number(action.options.source) }),
+		})
 		return {
+			layout: choose('Set layout', 'layout', 'Layout', layouts),
+			main_source: pick('Set main picture', 'main_source'),
+			inset_source: pick('Set second picture', 'inset_source'),
+			swap_sources: simple('Swap the two pictures', 'swap_sources'),
+			inset_corner: choose('Set small picture position', 'inset_corner', 'Position', [
+				{ id: 'top_left', label: 'Top left' },
+				{ id: 'top_right', label: 'Top right' },
+				{ id: 'bottom_left', label: 'Bottom left' },
+				{ id: 'bottom_right', label: 'Bottom right' },
+			]),
+			inset_size: choose('Set small picture size', 'inset_size', 'Size', [
+				{ id: 'small', label: 'Small' },
+				{ id: 'medium', label: 'Medium' },
+				{ id: 'large', label: 'Large' },
+			]),
 			record_start: simple('Start recording', 'record_start'),
 			record_stop: simple('Stop recording', 'record_stop'),
 			record_toggle: simple('Start or stop recording', 'record_toggle'),
@@ -167,7 +201,20 @@ class SermonRecordInstance extends InstanceBase {
 			options: [],
 			callback: () => feedbackTests[id](this.state),
 		})
+		const bySource = (id, name, bgcolor, color = WHITE) => ({
+			...simple(id, name, bgcolor, color),
+			options: [{ type: 'dropdown', id: 'source', label: 'Source', default: 1, choices: sourceChoices(this.state) }],
+			callback: (feedback) => feedbackTests[id](this.state, feedback.options.source),
+		})
 		return {
+			layout: {
+				...simple('layout', 'Layout is', GREEN),
+				options: [{ type: 'dropdown', id: 'value', label: 'Layout', default: 'pip', choices: layouts }],
+				callback: (feedback) => feedbackTests.layout(this.state, feedback.options.value),
+			},
+			main_source: bySource('main_source', 'Source is the main picture', RED),
+			inset_source: bySource('inset_source', 'Source is the second picture', AMBER, BLACK),
+			source_down: bySource('source_down', 'Source has no video', GREY),
 			recording: simple('recording', 'Recording', RED),
 			warning: simple('warning', 'Any warning', AMBER, BLACK),
 			critical: simple('critical', 'Critical warning', RED),
@@ -185,18 +232,28 @@ class SermonRecordInstance extends InstanceBase {
 
 	presets() {
 		const label = this.label
-		const preset = (category, name, text, bgcolor, actionId, feedbacks) => ({
+		const preset = (category, name, text, bgcolor, actionId, feedbacks, options = {}) => ({
 			type: 'button',
 			category,
 			name,
 			style: { text, size: '14', color: WHITE, bgcolor },
-			steps: [{ down: actionId ? [{ actionId, options: {} }] : [], up: [] }],
+			steps: [{ down: actionId ? [{ actionId, options }] : [], up: [] }],
 			feedbacks: feedbacks.map(([feedbackId, style, options = {}]) => ({ feedbackId, options, style })),
 		})
 		const red = { bgcolor: RED, color: WHITE }
 		const amber = { bgcolor: AMBER, color: BLACK }
 		const offline = ['offline', { bgcolor: GREY, color: WHITE }]
+		const pictures = {}
+		for (const { id, label: text } of layouts) {
+			pictures[`layout_${id}`] = preset('Pictures', text, text, BLACK, 'layout', [['layout', { bgcolor: GREEN, color: WHITE }, { value: id }], offline], { value: id })
+		}
+		for (const number of [1, 2, 3, 4]) {
+			pictures[`main_${number}`] = preset('Pictures', `Main picture: source ${number}`, `Main\\n${number}`, BLACK, 'main_source',
+				[['main_source', red, { source: number }], ['source_down', { bgcolor: GREY, color: WHITE }, { source: number }], offline], { source: number })
+		}
+		pictures.swap = preset('Pictures', 'Swap pictures', 'Swap\\npictures', BLACK, 'swap_sources', [offline])
 		return {
+			...pictures,
 			record: preset('Recording', 'Start or stop', `$(${label}:status)\\n$(${label}:elapsed)`, GREEN, 'record_toggle', [['no_video', amber], ['recording', red], offline]),
 			start: preset('Recording', 'Start', 'Start\\nRecording', GREEN, 'record_start', [['recording', red], offline]),
 			stop: preset('Recording', 'Stop', 'Stop\\nRecording', BLACK, 'record_stop', [offline]),

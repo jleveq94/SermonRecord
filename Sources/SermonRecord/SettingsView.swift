@@ -10,6 +10,7 @@ struct SettingsView: View {
             VideoSettings().tabItem { Label("Video", systemImage: "video") }
             FileSettings().tabItem { Label("Files", systemImage: "folder") }
             RemoteSettings().tabItem { Label("Companion", systemImage: "square.grid.3x3") }
+            SupportSettings().tabItem { Label("Support", systemImage: "lifepreserver") }
         }
         .frame(width: 560)
     }
@@ -19,7 +20,7 @@ private struct VideoSettings: View {
     @Environment(AppModel.self) private var model
     @State private var deckLinks: [String] = []
     @State private var ndiSources: [String] = []
-    @State private var modes: [DeckLinkMode] = []
+    @State private var modes: [String: [DeckLinkMode]] = [:]
     @State private var hasDeckLinkDriver = true
     @State private var hasNDI = true
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
@@ -27,23 +28,25 @@ private struct VideoSettings: View {
     var body: some View {
         @Bindable var model = model
         Form {
+            ForEach(Array(model.settings.sources.enumerated()), id: \.element.id) { index, config in
+                sourceSection(binding(config), index: index)
+            }
             Section {
-                Picker("Video source", selection: $model.settings.source) {
-                    Text("None").tag(SourceChoice.none)
-                    if !deckLinks.isEmpty { Section("Blackmagic") { ForEach(deckLinks, id: \.self) { Text($0).tag(SourceChoice.deckLink(name: $0)) } } }
-                    if !ndiSources.isEmpty { Section("NDI") { ForEach(ndiSources, id: \.self) { Text($0).tag(SourceChoice.ndi(name: $0)) } } }
-                    Section { Text(SourceChoice.testPattern.label).tag(SourceChoice.testPattern) }
-                    if isMissing { Text("\(model.settings.source.label) (not found)").tag(model.settings.source) }
+                if model.settings.sources.count > 1 {
+                    Picker("Record sound from", selection: $model.settings.audioSource) {
+                        ForEach(Array(model.settings.sources.enumerated()), id: \.element.id) { index, config in Text(config.label(index)).tag(Optional(config.id)) }
+                    }
                 }
-                if case .deckLink = model.settings.source {
-                    Picker("Video format", selection: $model.settings.deckLinkMode) {
-                        Text("Automatic").tag(UInt32(0))
-                        ForEach(modes, id: \.identifier) { Text($0.name).tag($0.identifier) }
+                if model.settings.sources.count < AppSettings.maxSources {
+                    Button("Add Another Source") {
+                        model.settings.sources.append(SourceConfig(name: model.settings.sources.count == 1 ? "Slides" : ""))
                     }
                 }
                 if !hasDeckLinkDriver { Link("To use Blackmagic devices, install Desktop Video", destination: URL(string: "https://www.blackmagicdesign.com/support/family/capture-and-playback")!) }
                 if !hasNDI { Link("To use NDI, install NDI Tools", destination: URL(string: "https://ndi.video/tools/")!) }
-            } footer: { Text("NDI sources can take a few seconds to appear.").font(.caption).foregroundStyle(.secondary) }
+            } footer: {
+                Text("With two or more sources, the Record screen can show a picture in picture. NDI sources can take a few seconds to appear.").font(.caption).foregroundStyle(.secondary)
+            }
             Section {
                 Picker("Size", selection: $model.settings.resolution) { ForEach(ResolutionLimit.allCases) { Text($0.label).tag($0) } }
                 Picker("Quality", selection: $model.settings.quality) { ForEach(QualityPreset.allCases) { Text($0.label).tag($0) } }
@@ -58,25 +61,77 @@ private struct VideoSettings: View {
             Text("NDI® is a registered trademark of Vizrt NDI AB. [ndi.video](https://ndi.video)").font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
+        .frame(minHeight: 520)
         .disabled(model.isFinishing)
-        .task(id: model.settings.source) {
-            if case .deckLink(let name) = model.settings.source { modes = DeckLinkSource.modes(forDevice: name) }
+        .task {
             while !Task.isCancelled {
                 hasDeckLinkDriver = DeckLinkSource.isDriverInstalled
                 hasNDI = NDISource.isRuntimeInstalled
                 deckLinks = DeckLinkSource.deviceNames()
                 ndiSources = NDISource.sourceNames()
+                for name in deckLinks where modes[name] == nil { modes[name] = DeckLinkSource.modes(forDevice: name) }
                 try? await Task.sleep(for: .seconds(2))
             }
         }
     }
 
-    private var isMissing: Bool {
-        switch model.settings.source {
+    /// Looks the source up by ID, so a field that is still on screen can't refer to a removed source.
+    private func binding(_ config: SourceConfig) -> Binding<SourceConfig> {
+        Binding {
+            model.settings.sources.first { $0.id == config.id } ?? config
+        } set: { value in
+            if let index = model.settings.sources.firstIndex(where: { $0.id == config.id }) { model.settings.sources[index] = value }
+        }
+    }
+
+    private func sourceSection(_ config: Binding<SourceConfig>, index: Int) -> some View {
+        let value = config.wrappedValue
+        return Section {
+            Picker("Video source", selection: config.choice) {
+                Text("None").tag(SourceChoice.none)
+                if !deckLinks.isEmpty { Section("Blackmagic") { ForEach(deckLinks, id: \.self) { Text($0).tag(SourceChoice.deckLink(name: $0)) } } }
+                if !ndiSources.isEmpty { Section("NDI") { ForEach(ndiSources, id: \.self) { Text($0).tag(SourceChoice.ndi(name: $0)) } } }
+                Section { Text(SourceChoice.testPattern.label).tag(SourceChoice.testPattern) }
+                if isMissing(value.choice) { Text("\(value.choice.label) (not found)").tag(value.choice) }
+            }
+            if case .deckLink(let name) = value.choice {
+                Picker("Video format", selection: config.deckLinkMode) {
+                    Text("Automatic").tag(UInt32(0))
+                    ForEach(modes[name] ?? [], id: \.identifier) { Text($0.name).tag($0.identifier) }
+                }
+            }
+            if value.choice != .none, model.settings.sources.contains(where: { $0.id != value.id && $0.choice == value.choice }), value.choice != .testPattern {
+                Text("This is already used by another source.").foregroundStyle(.red)
+            }
+            if model.settings.sources.count > 1 {
+                TextField("Name", text: config.name, prompt: Text("Source \(index + 1)"))
+                Button("Remove This Source", role: .destructive) { model.settings.sources.removeAll { $0.id == value.id } }
+            }
+        } header: { Text(model.settings.sources.count > 1 ? value.label(index) : "Source") }
+    }
+
+    private func isMissing(_ choice: SourceChoice) -> Bool {
+        switch choice {
         case .deckLink(let name): return !deckLinks.contains(name)
         case .ndi(let name): return !ndiSources.contains(name)
         default: return false
         }
+    }
+}
+
+private struct SupportSettings: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        Form {
+            Section {
+                Button("Save Troubleshooting Log…") { model.saveLog() }
+                Button("Show Log Files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.log.file]) }
+            } header: { Text("Troubleshooting") } footer: {
+                Text("SermonRecord keeps a log of what it does: sources, recordings, warnings and errors, along with details about this Mac. It stays on this Mac until you save it and send it to someone. It has no video, sound or passcode, but it does include sermon titles, file names and the names of your video sources.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

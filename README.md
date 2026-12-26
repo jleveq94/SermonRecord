@@ -30,6 +30,14 @@ The Mac must be switched on, logged in and running the app. SermonRecord keeps i
 - **Recordings** tab: choose **Trim**, press **Start Here** and **End Here**, and save. The full recording is always kept.
 - **Schedule** tab: skip or change a single date, or add a special service.
 
+## Picture in picture
+
+In **Settings > Video**, choose **Add Another Source**, up to four in total, and pick which one supplies the sound. The **Record** tab then shows a small view of each source. Click one to make it the main picture, and choose **One picture**, **Picture in picture** or **Side by side**. You can change this while recording. What you see is what gets recorded, in one file.
+
+## If something goes wrong
+
+If a recording is interrupted, SermonRecord saves what it has and carries on in a new file. Choose **Help > Save Troubleshooting Log** to save one text file to send for support. It has no video, sound or passcode, but it does include sermon titles, file names and source names.
+
 ## Files
 
 | File | Contents |

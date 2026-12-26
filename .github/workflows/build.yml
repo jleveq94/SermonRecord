@@ -1,6 +1,10 @@
 name: Build
+# Mac minutes count tenfold against the GitHub plan, so this skips main, whose commits were already built on a branch.
 on:
   push:
+    branches: ['claude/**']
+    tags: ['v*']
+    paths-ignore: ['**.md', '**.txt']
   workflow_dispatch:
 concurrency:
   group: build-${{ github.ref }}
@@ -66,6 +70,8 @@ jobs:
         run: |
           grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log smoke.log dmg.log dmg-test.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
   ndi:
+    needs: companion
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 15
     steps:

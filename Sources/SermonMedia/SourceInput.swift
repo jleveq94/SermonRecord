@@ -1,0 +1,140 @@
+import AVFoundation
+import CaptureBridge
+import SermonCore
+
+/// One connected video source: its clock, sound level, newest frame and small preview.
+public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
+    public struct Status: Sendable, Equatable {
+        public var lastVideo: Double?
+        public var lastLoudAudio: Double?
+        public var width = 0
+        public var height = 0
+        public var frameRate = 0.0
+        /// Peak level per channel in dBFS since the status was last read.
+        public var left: Float = -100
+        public var right: Float = -100
+        /// Totals since connecting, for the troubleshooting log.
+        public var videoFrames = 0
+        public var audioPackets = 0
+        public var clockRestarts = 0
+        public init() {}
+    }
+
+    public let id: UUID
+    public let preview = PreviewRenderer()
+    private weak var pipeline: CapturePipeline?
+    private let lock = NSLock()
+    private var clock = SourceClock()
+    private var status = Status()
+    private var peaks: (Float, Float) = (0, 0)
+    private var newest: (buffer: CVPixelBuffer, time: Double)?
+    private var source: CaptureSource?
+
+    public init(id: UUID, pipeline: CapturePipeline) {
+        self.id = id
+        self.pipeline = pipeline
+    }
+
+    public func connect(_ source: CaptureSource) throws {
+        disconnect()
+        try source.start(with: self)
+        self.source = source
+    }
+
+    public func disconnect() {
+        source?.stop()
+        source = nil
+        lock.withLock { status = Status(); clock.reset(); newest = nil }
+        preview.clear()
+    }
+
+    /// Reads the status and restarts the peak meters.
+    public func readStatus() -> Status {
+        lock.withLock {
+            var result = status
+            func decibels(_ v: Float) -> Float { v > 0.00001 ? 20 * log10(v) : -100 }
+            result.left = decibels(peaks.0)
+            result.right = decibels(peaks.1)
+            peaks = (0, 0)
+            return result
+        }
+    }
+
+    /// Reads the status without touching the meters.
+    public func peekStatus() -> Status { lock.withLock { status } }
+
+    /// The latest picture, unless the source has gone quiet.
+    func recentFrame(now: Double) -> CVPixelBuffer? {
+        lock.withLock { newest.flatMap { now - $0.time < 3 ? $0.buffer : nil } }
+    }
+
+    // MARK: CaptureSink
+
+    public func didReceiveVideo(_ pixelBuffer: CVPixelBuffer, time: Double, frameRate: Double) {
+        let now = hostSeconds()
+        let hostTime = lock.withLock {
+            status.lastVideo = now
+            status.width = CVPixelBufferGetWidth(pixelBuffer)
+            status.height = CVPixelBufferGetHeight(pixelBuffer)
+            status.frameRate = frameRate
+            status.videoFrames += 1
+            newest = (pixelBuffer, now)
+            return clock.hostTime(source: time, now: now)
+        }
+        pipeline?.receiveVideo(pixelBuffer, from: id, time: hostTime, frameRate: frameRate)
+        if pipeline?.showsSourcePreviews == true { preview.show(pixelBuffer) }
+    }
+
+    public func didReceiveAudio(_ samples: UnsafePointer<Float>, frames: Int, sampleRate: Double, time: Double) {
+        let now = hostSeconds()
+        var left: Float = 0, right: Float = 0
+        for i in 0..<frames {
+            left = max(left, abs(samples[i * 2]))
+            right = max(right, abs(samples[i * 2 + 1]))
+        }
+        let isLoud = max(left, right) > pow(10, Health.silenceLevel / 20)
+        let hostTime = lock.withLock {
+            peaks = (max(peaks.0, left), max(peaks.1, right))
+            status.audioPackets += 1
+            if isLoud { status.lastLoudAudio = now }
+            return clock.hostTime(source: time, now: now)
+        }
+        pipeline?.receiveAudio(samples, frames: frames, sampleRate: sampleRate, from: id, time: hostTime)
+    }
+
+    public func clockDidRestart() { lock.withLock { clock.reset(); status.clockRestarts += 1 } }
+}
+
+/// Shows frames on screen as soon as they arrive.
+public final class PreviewRenderer: @unchecked Sendable {
+    public let layer = AVSampleBufferDisplayLayer()
+    private let queue = DispatchQueue(label: "SermonRecord.preview", qos: .userInteractive)
+
+    init() {
+        layer.videoGravity = .resizeAspect
+        layer.backgroundColor = CGColor(gray: 0, alpha: 1)
+    }
+
+    func clear() {
+        queue.async { self.layer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil) }
+    }
+
+    func show(_ buffer: CVPixelBuffer) { queue.async { self.enqueue(buffer) } }
+
+    private func enqueue(_ buffer: CVPixelBuffer) {
+        let renderer = layer.sampleBufferRenderer
+        if renderer.status == .failed || renderer.requiresFlushToResumeDecoding { renderer.flush() }
+        guard renderer.isReadyForMoreMediaData else { return }
+        var format: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: buffer, formatDescriptionOut: &format)
+        guard let format else { return }
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: buffer, formatDescription: format, sampleTiming: &timing, sampleBufferOut: &sample)
+        guard let sample else { return }
+        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as? [NSMutableDictionary] {
+            attachments.first?[kCMSampleAttachmentKey_DisplayImmediately] = true
+        }
+        renderer.enqueue(sample)
+    }
+}

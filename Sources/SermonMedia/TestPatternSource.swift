@@ -1,5 +1,6 @@
 import CaptureBridge
 import CoreVideo
+import PixelOps
 import Foundation
 
 /// Colour bars with a moving line and a beep each second, for practice and testing without a camera.
@@ -11,10 +12,15 @@ public final class TestPatternSource: NSObject, CaptureSource, @unchecked Sendab
     private var pool: CVPixelBufferPool?
     private var frame = 0
     private let row: [UInt8]
+    private let tone: Double
 
-    public init(width: Int = 1920, height: Int = 1080, frameRate: Double = 30) {
+    /// `variant` 1 looks and sounds different from 0, so that two patterns can be told apart.
+    public init(width: Int = 1920, height: Int = 1080, frameRate: Double = 30, variant: Int = 0) {
         self.width = width; self.height = height; self.frameRate = frameRate
-        let bars: [(UInt8, UInt8, UInt8)] = [(180, 128, 128), (168, 44, 136), (145, 147, 44), (133, 63, 52), (63, 193, 204), (51, 109, 212), (28, 212, 120)]
+        tone = variant == 0 ? 1000 : 600
+        let first: [(UInt8, UInt8, UInt8)] = [(180, 128, 128), (168, 44, 136), (145, 147, 44), (133, 63, 52), (63, 193, 204), (51, 109, 212), (28, 212, 120)]
+        let second: [(UInt8, UInt8, UInt8)] = [(40, 170, 100), (70, 160, 110), (100, 150, 115), (130, 145, 120)]
+        let bars = variant == 0 ? first : second
         var row = [UInt8](repeating: 0, count: width * 2)
         for x in stride(from: 0, to: width - 1, by: 2) {
             let (y, cb, cr) = bars[x * bars.count / width]
@@ -49,7 +55,7 @@ public final class TestPatternSource: NSObject, CaptureSource, @unchecked Sendab
         for i in 0..<samples {
             let t = time + Double(i) / 48_000
             // A beep for the first tenth of each second over a quiet hum.
-            let value = Float(sin(2 * .pi * 1000 * t) * (t.truncatingRemainder(dividingBy: 1) < 0.1 ? 0.3 : 0.01))
+            let value = Float(sin(2 * .pi * tone * t) * (t.truncatingRemainder(dividingBy: 1) < 0.1 ? 0.3 : 0.01))
             audio[i * 2] = value
             audio[i * 2 + 1] = value
         }
@@ -64,7 +70,7 @@ public final class TestPatternSource: NSObject, CaptureSource, @unchecked Sendab
             let line = (frame * 6) % height
             for y in 0..<height {
                 let target = base + y * stride
-                if abs(y - line) < height / 90 { memset(target, 235, width * 2) } else { row.withUnsafeBufferPointer { _ = memcpy(target, $0.baseAddress!, width * 2) } }
+                if abs(y - line) < height / 90 { sr_fill_uyvy(target, stride, 0, 0, width, 1, 235) } else { row.withUnsafeBufferPointer { _ = memcpy(target, $0.baseAddress!, width * 2) } }
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
             sink.didReceiveVideo(buffer, time: time, frameRate: frameRate)

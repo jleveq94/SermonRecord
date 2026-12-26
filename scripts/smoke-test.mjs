@@ -96,11 +96,38 @@ try {
 	await until((s) => s.recording && s.elapsedSeconds >= 2, 10, 'Companion can start recording')
 	send({ cmd: 'record_stop' })
 	await until((s) => !s.recording, 5, 'Companion can stop recording')
+	const settings = JSON.parse(readFileSync(join(data, 'settings.json')))
+	check(settings.sources?.length === 1 && 'testPattern' in settings.sources[0].choice, 'settings from version 1.1 were carried over')
 	send({ cmd: 'skip_next_toggle' })
 	await until((s) => s.nextSkipped && s.nextName === 'Sunday Service', 5, 'Companion can skip the next service')
 	// The app only sends its state when something changes, so make a change and wait for it.
 	send({ cmd: 'restore_next' })
 	await until((s) => !s.nextSkipped, 5, 'Companion can restore the next service')
+
+	const log = readFileSync(join(data, 'log.txt'), 'utf8')
+	check(/\[recording\] Finished .* error: none/.test(log) && /\[status\] recording/.test(log), 'the troubleshooting log is written')
+	check(!log.includes('"remotePasscode":"abc"'), 'the log hides the passcode')
+
+	// Two sources, picture in picture.
+	app.kill('SIGKILL')
+	await sleep(1000)
+	state = null
+	settings.sources.push({ id: crypto.randomUUID().toUpperCase(), name: 'Slides', choice: { testPattern: {} }, deckLinkMode: 0 })
+	writeFileSync(join(data, 'settings.json'), JSON.stringify(settings))
+	launch('record')
+	await connect()
+	await until((s) => s.sources.length === 2 && s.sources.every((source) => source.ok), 20, 'two sources are connected')
+	send({ cmd: 'layout', value: 'pip' })
+	await until((s) => s.layout === 'pip' && s.mainSource === 1 && s.insetSource === 2, 5, 'Companion can turn on picture in picture')
+	send({ cmd: 'record_start' })
+	await until((s) => s.recording && s.elapsedSeconds >= 4, 15, 'picture in picture records')
+	screenshot('picture-in-picture')
+	send({ cmd: 'swap_sources' })
+	await until((s) => s.mainSource === 2 && s.recording, 5, 'pictures can be swapped while recording')
+	send({ cmd: 'record_stop' })
+	await until((s) => !s.recording, 5, 'the picture in picture recording stops')
+	await sleep(2000)
+	check(JSON.parse(readFileSync(join(data, 'library.json')))[0].duration > 3, 'the picture in picture recording was saved')
 
 	for (const tab of ['library', 'schedule']) {
 		app.kill('SIGKILL')

@@ -12,13 +12,14 @@ struct RecordView: View {
         VStack(spacing: 14) {
             ForEach(model.issues) { IssueBanner(issue: $0) }
             HStack(alignment: .top, spacing: 14) {
-                PreviewView(layer: model.pipeline.previewLayer)
+                PreviewView(layer: model.pipeline.preview.layer)
                     .overlay { if !model.hasVideo { placeholder } }
                     .overlay(alignment: .topLeading) { if model.hasVideo { badge(model.formatText).padding(10) } }
                     .overlay(alignment: .topTrailing) { if model.isRecording { badge("● REC", .red).padding(10) } }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 LevelMeters(left: model.status.left, right: model.status.right)
             }
+            if model.settings.sources.count > 1 { SourceBar() }
             HStack(alignment: .center, spacing: 24) {
                 recordButton
                 VStack(alignment: .leading, spacing: 4) {
@@ -44,8 +45,8 @@ struct RecordView: View {
     private var placeholder: some View {
         VStack(spacing: 10) {
             Image(systemName: "video.slash").font(.system(size: 44))
-            Text(model.settings.source == .none ? "Choose your video source to begin" : "Waiting for video from \(model.settings.source.label)")
-            if model.settings.source == .none { SettingsLink { Text("Open Settings…") }.controlSize(.large) }
+            Text(model.hasSource ? "Waiting for video from \(model.settings.label(model.settings.scene.main))" : "Choose your video source to begin")
+            if !model.hasSource { SettingsLink { Text("Open Settings…") }.controlSize(.large) }
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -69,8 +70,8 @@ struct RecordView: View {
                 .background(model.isRecording ? Color(white: 0.25) : .red, in: RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
-        .disabled(model.isFinishing || (!model.isRecording && model.settings.source == .none))
-        .opacity(model.isFinishing || (!model.isRecording && model.settings.source == .none) ? 0.5 : 1)
+        .disabled(model.isFinishing || (!model.isRecording && !model.hasSource))
+        .opacity(model.isFinishing || (!model.isRecording && !model.hasSource) ? 0.5 : 1)
         .confirmationDialog("Stop recording?", isPresented: $isConfirmingStop) {
             Button("Stop Recording") { model.stopRecording() }
             Button("Keep Recording", role: .cancel) {}
@@ -107,6 +108,7 @@ struct IssueBanner: View {
                 Text(issue.advice)
             }
             Spacer()
+            if issue.id == "start" || issue.id == "recorder" { Button("Save Log…") { model.saveLog() } }
             if issue.id == "start" || issue.id == "recorder" { Button("Dismiss") { model.dismissProblem() } }
         }
         .padding(12)
@@ -151,5 +153,8 @@ struct PreviewView: NSViewRepresentable {
         view.wantsLayer = true
         return view
     }
-    func updateNSView(_ view: NSView, context: Context) {}
+    func updateNSView(_ view: NSView, context: Context) {
+        // The layer changes when a source is replaced in Settings.
+        if view.layer !== layer { view.layer = layer }
+    }
 }

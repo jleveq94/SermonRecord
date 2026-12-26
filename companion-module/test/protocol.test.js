@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { LineReader, clock, feedbackTests, statusText, variableDefinitions, variableValues } from '../src/protocol.js'
+import { LineReader, clock, feedbackTests, sourceChoices, statusText, variableDefinitions, variableValues } from '../src/protocol.js'
 
 test('lines survive being split anywhere, even inside a character', () => {
 	const reader = new LineReader()
@@ -30,4 +30,16 @@ test('feedbacks', () => {
 	assert.equal(feedbackTests.ending_soon({ recording: true, remainingSeconds: 200 }, 5), true)
 	assert.equal(feedbackTests.ending_soon({ recording: true }, 5), false)
 	assert.equal(statusText({ recording: true, waitingForVideo: true }), 'Waiting for video')
+})
+
+test('pictures', () => {
+	const state = { layout: 'pip', mainSource: 2, insetSource: 1, sources: [{ name: 'Camera', ok: true }, { name: 'Slides', ok: false }] }
+	const values = variableValues(state)
+	assert.deepEqual([values.layout, values.main_source, values.inset_source], ['Picture in picture', 'Slides', 'Camera'])
+	assert.equal(feedbackTests.main_source(state, '2'), true)
+	assert.equal(feedbackTests.source_down(state, 2), true)
+	assert.equal(feedbackTests.source_down(state, 4), false)
+	assert.equal(sourceChoices(state)[1].label, '2: Slides')
+	assert.equal(sourceChoices(null)[3].label, 'Source 4')
+	assert.equal(variableValues({ layout: 'single', mainSource: 1, insetSource: 0 }).inset_source, '')
 })

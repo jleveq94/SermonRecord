@@ -10,6 +10,12 @@ struct SermonRecordApp: App {
             ContentView().environment(AppModel.shared).frame(minWidth: 860, minHeight: 620)
         }
         .defaultSize(width: 1040, height: 760)
+        .commands {
+            CommandGroup(replacing: .help) {
+                Button("Save Troubleshooting Log…") { AppModel.shared.saveLog() }
+                Link("SermonRecord Help", destination: URL(string: "https://github.com/jleveq94/SermonRecord#readme")!)
+            }
+        }
         Settings { SettingsView().environment(AppModel.shared) }
     }
 }

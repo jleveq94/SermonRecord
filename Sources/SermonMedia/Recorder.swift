@@ -17,7 +17,17 @@ public final class Recorder: @unchecked Sendable {
         public init() {}
     }
 
+    /// Simpler encoding, used after a failure.
+    public enum Mode: Int, Sendable {
+        case normal
+        /// Without out-of-order frames, which not every encoder handles well when frame timing is uneven.
+        case simple
+        /// H.264, handled by a different encoder. Files are larger for the same quality.
+        case h264
+    }
+
     public let url: URL
+    public let mode: Mode
     private let quality: QualityPreset
     private let resolution: ResolutionLimit
     private let queue = DispatchQueue(label: "SermonRecord.recorder", qos: .userInitiated)
@@ -38,11 +48,13 @@ public final class Recorder: @unchecked Sendable {
     private var timeline = AudioTimeline()
     private var converter: AVAudioConverter?
     private var isDone = false
+    private var minimumGap = 0.004
 
+    private static let timeScale: CMTimeScale = 90_000
     private static let audioFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: true)!
 
-    public init(url: URL, quality: QualityPreset, resolution: ResolutionLimit) {
-        self.url = url; self.quality = quality; self.resolution = resolution
+    public init(url: URL, quality: QualityPreset, resolution: ResolutionLimit, mode: Mode = .normal) {
+        self.url = url; self.mode = mode; self.quality = quality; self.resolution = resolution
     }
 
     // MARK: Input. Times are host-clock seconds.
@@ -114,8 +126,17 @@ public final class Recorder: @unchecked Sendable {
         writer.movieFragmentInterval = CMTime(seconds: 10, preferredTimescale: 600)
 
         let isHD = size.height >= 720
+        let isHEVC = mode != .h264
+        var compression: [String: Any] = [
+            AVVideoAverageBitRateKey: quality.videoBitRate(width: size.width, height: size.height, fps: frameRate) * (isHEVC ? 10 : 16) / 10,
+            AVVideoExpectedSourceFrameRateKey: Int(frameRate.rounded()),
+            // A key frame every two seconds keeps trimming precise and seeking quick.
+            AVVideoMaxKeyFrameIntervalDurationKey: 2,
+            AVVideoAllowFrameReorderingKey: mode == .normal,
+        ]
+        compression[AVVideoProfileLevelKey] = isHEVC ? kVTProfileLevel_HEVC_Main_AutoLevel as String : AVVideoProfileLevelH264HighAutoLevel
         let video: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.hevc,
+            AVVideoCodecKey: isHEVC ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
             AVVideoWidthKey: size.width,
             AVVideoHeightKey: size.height,
             AVVideoColorPropertiesKey: [
@@ -123,14 +144,7 @@ public final class Recorder: @unchecked Sendable {
                 AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
                 AVVideoYCbCrMatrixKey: isHD ? AVVideoYCbCrMatrix_ITU_R_709_2 : AVVideoYCbCrMatrix_ITU_R_601_4,
             ],
-            AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: quality.videoBitRate(width: size.width, height: size.height, fps: frameRate),
-                AVVideoExpectedSourceFrameRateKey: Int(frameRate.rounded()),
-                // A key frame every two seconds keeps trimming precise and seeking quick.
-                AVVideoMaxKeyFrameIntervalDurationKey: 2,
-                AVVideoAllowFrameReorderingKey: true,
-                AVVideoProfileLevelKey: kVTProfileLevel_HEVC_Main_AutoLevel as String,
-            ] as [String: Any],
+            AVVideoCompressionPropertiesKey: compression,
         ]
         let audio: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
@@ -143,6 +157,9 @@ public final class Recorder: @unchecked Sendable {
         }
         videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: video)
         videoInput.expectsMediaDataInRealTime = true
+        // Fine enough to tell any two frames apart, however unevenly they arrive.
+        videoInput.mediaTimeScale = Self.timeScale
+        minimumGap = max(0.004, 0.25 / max(frameRate, 1))
         audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: audio)
         audioInput.expectsMediaDataInRealTime = true
         adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoInput, sourcePixelBufferAttributes: [
@@ -162,10 +179,10 @@ public final class Recorder: @unchecked Sendable {
     }
 
     private func write(_ buffer: CVPixelBuffer, at time: Double) {
-        guard time >= 0, time > lastVideoTime + 0.001, let writer, writer.status == .writing else { return }
+        guard time >= 0, lastVideoTime < 0 || time >= lastVideoTime + minimumGap, let writer, writer.status == .writing else { return }
         // Fragments and interleaving can make the writer busy for a moment. A lost frame is simply held on screen.
         guard videoInput.isReadyForMoreMediaData, let ready = conform(buffer) else { return countDrop() }
-        guard adaptor.append(ready, withPresentationTime: CMTime(seconds: time, preferredTimescale: 240_000)) else { return fail(writer.error) }
+        guard adaptor.append(ready, withPresentationTime: CMTime(seconds: time, preferredTimescale: Self.timeScale)) else { return fail(writer.error) }
         lastVideoTime = time
         lastBuffer = buffer
         lock.withLock { _stats.duration = time }
