@@ -248,12 +248,23 @@ public final class Recorder: @unchecked Sendable {
 
     private func countDrop() { lock.withLock { _stats.droppedFrames += 1 } }
     private func setError(_ error: Error?) {
-        lock.withLock { _stats.error = _stats.error ?? error?.localizedDescription ?? "The recording stopped unexpectedly." }
+        lock.withLock { _stats.error = _stats.error ?? error.map(describeError) ?? "The recording stopped unexpectedly." }
     }
     private func fail(_ error: Error?) {
         isDone = true
         setError(error)
     }
+}
+
+/// macOS often says only "The operation could not be completed", so include the codes that tell what really happened.
+public func describeError(_ error: Error) -> String {
+    var codes: [String] = []
+    var current: NSError? = error as NSError
+    while let e = current, codes.count < 5 {
+        codes.append("\(e.domain) \(e.code)")
+        current = e.userInfo[NSUnderlyingErrorKey] as? NSError
+    }
+    return "\(error.localizedDescription) (\(codes.joined(separator: ", ")))"
 }
 
 enum RecorderError: LocalizedError {
