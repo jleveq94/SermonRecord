@@ -495,7 +495,7 @@ final class AppModel {
             if let title { draft.title = title }
             if let speaker { draft.speaker = speaker }
             if let scripture { draft.scripture = scripture }
-        case .hello, .ping: break
+        default: break
         }
         publishRemoteState()
     }
