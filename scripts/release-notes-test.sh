@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 python3 release-notes.py check
 fail() { echo "error: $1"; exit 1; }
 [[ "$(python3 release-notes.py title v1.1.3)" == "v1.1.3: Easier installation" ]] || fail "wrong title"
+[[ "$(python3 release-notes.py title V1.1.3)" == "v1.1.3: Easier installation" ]] || fail "a capital V should work too"
 python3 release-notes.py notes v1.1.3 | grep -q "disk image installer" || fail "wrong notes"
 if python3 release-notes.py notes v1.1.3 | grep -q "^## "; then fail "notes run into the next version"; fi
 [[ "$(python3 release-notes.py title v99.0.0)" == "v99.0.0: "* ]] || fail "no fallback for an unlisted version"

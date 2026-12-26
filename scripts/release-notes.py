@@ -36,7 +36,7 @@ def main():
     found = check((pathlib.Path(__file__).parent.parent / "CHANGELOG.md").read_text())
     if sys.argv[1] == "check":
         return print(f"Release notes OK: newest is {found[0][0]}: {found[0][1]}")
-    tag = sys.argv[2]
+    tag = sys.argv[2].lower()  # "V1.2.0" is an easy slip
     _, title, notes = next((s for s in found if s[0] == tag), found[0])
     if sys.argv[1] == "title":
         return print(f"{tag}: {title}")

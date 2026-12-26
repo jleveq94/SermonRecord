@@ -10,13 +10,14 @@ Newest first. Each heading is a version and its title. The release build copies 
 - Move the sound earlier or later to match the picture.
 - If the sound device stops, the app warns you, keeps recording, and reconnects by itself.
 
-**Improved**
-- Every release now has a title and notes like these.
-
 **Good to know**
 - macOS asks for permission to use the microphone the first time you choose a sound device. It may ask again after you update the app, so open the app after an update and check the sound before a service.
 - Sound in an SDI signal is taken from channels 1 and 2.
 - Not yet tested with a real Dante network, audio interface or Blackmagic device.
+
+## v1.2.2: Release notes on every version
+
+This only set up release notes like these. The app is the same as v1.2.1, and there is no installer for this version. Use v1.3.0 instead.
 
 ## v1.2.1: Picture in picture and a troubleshooting log
 

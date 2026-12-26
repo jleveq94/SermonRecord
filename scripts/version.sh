@@ -4,7 +4,7 @@ set -euo pipefail
 tag=${1:-}
 if [[ -z "$tag" ]]; then
   echo 0.0.0
-elif [[ "$tag" =~ ^v([0-9]+\.[0-9]+(\.[0-9]+)?)(-[0-9A-Za-z.-]+)?$ ]]; then
+elif [[ "$tag" =~ ^[vV]([0-9]+\.[0-9]+(\.[0-9]+)?)(-[0-9A-Za-z.-]+)?$ ]]; then
   echo "${BASH_REMATCH[1]}"
 else
   echo "error: release tag '$tag' should look like v1.2.0" >&2
