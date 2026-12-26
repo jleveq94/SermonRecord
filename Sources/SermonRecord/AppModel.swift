@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import CaptureBridge
 import Observation
 import SermonCore
@@ -23,6 +24,15 @@ final class AppModel {
         var lastFormat = ""
     }
 
+    private struct SoundLink {
+        var device: SoundDevice
+        var isConnected = false
+        var nextAttempt = 0.0
+        /// When sound last arrived, or when the device was chosen.
+        var lastSound = hostSeconds()
+        var error: String?
+    }
+
     static let shared = AppModel()
 
     // Saved
@@ -39,6 +49,8 @@ final class AppModel {
     private(set) var sourceStates: [UUID: SourceState] = [:]
     private(set) var inputs: [UUID: SourceInput] = [:]
     private(set) var hasVideo = false
+    /// Why the chosen sound device isn't working, if it isn't.
+    private(set) var soundProblem: String?
     private(set) var issues: [HealthIssue] = []
     private(set) var now = Date()
     private(set) var recorderStats = Recorder.Stats()
@@ -64,6 +76,10 @@ final class AppModel {
     @ObservationIgnored private var tickCount = 0
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private var connections: [UUID: Connection] = [:]
+    @ObservationIgnored private let soundID = UUID()
+    @ObservationIgnored private var soundInput: SourceInput?
+    @ObservationIgnored private var soundLink: SoundLink?
+    @ObservationIgnored private var hasAskedForMicrophone = false
     @ObservationIgnored private var recentFailures: [Double] = []
     @ObservationIgnored private var continuesAfterFinish = false
     @ObservationIgnored private var nextStatusLog = 0.0
@@ -189,8 +205,72 @@ final class AppModel {
             connections[config.id] = Connection(config: config)
             sourceStates[config.id] = SourceState()
         }
-        pipeline.setScene(settings.scene, audioSource: settings.audioSource)
+        syncSoundDevice()
+        pipeline.setScene(settings.scene, audioSource: settings.soundDevice == nil ? settings.audioSource : soundID,
+                          audioDelay: Double(settings.soundDevice?.delayMilliseconds ?? 0) / 1000)
         pipeline.showsSourcePreviews = settings.sources.count > 1
+    }
+
+    private func syncSoundDevice() {
+        var chosen = settings.soundDevice
+        var current = soundLink?.device
+        // A change of timing alone doesn't need a new connection.
+        chosen?.delayMilliseconds = 0
+        current?.delayMilliseconds = 0
+        guard chosen != current else { return }
+        if soundLink != nil { pipeline.removeInput(soundID) }
+        soundProblem = nil
+        soundLink = chosen.map { SoundLink(device: $0) }
+        soundInput = chosen == nil ? nil : pipeline.addInput(id: soundID)
+    }
+
+    private func readSoundDevice(_ host: Double, _ program: inout SourceInput.Status) {
+        guard let input = soundInput, var link = soundLink else { return }
+        if !link.isConnected, host >= link.nextAttempt {
+            link.nextAttempt = host + 3
+            let oldError = link.error
+            do {
+                guard AudioDevice.inputs().contains(where: { $0.uid == link.device.uid }) else { throw MessageError("It isn't connected or isn't running.") }
+                try checkMicrophonePermission()
+                try input.connect(AudioDeviceSource(uid: link.device.uid, left: link.device.left, right: link.device.right))
+                link.isConnected = true
+                link.nextAttempt = host + 3
+                log.write("sound", "Connected to \(link.device.name), channels \(link.device.left) and \(link.device.right)")
+            } catch {
+                link.error = error.localizedDescription
+                if link.error != oldError { log.write("sound", "\(link.device.name): \(describeError(error))") }
+            }
+        }
+        let now = input.readStatus()
+        if let last = now.lastAudio, last > link.lastSound {
+            link.lastSound = last
+            link.error = nil
+        } else if link.isConnected, host - link.lastSound > 2, host >= link.nextAttempt {
+            // Unplugged, or its software stopped. Start again from the beginning.
+            log.write("sound", "\(link.device.name) stopped sending sound")
+            input.disconnect()
+            link.isConnected = false
+            link.error = link.error ?? "It stopped sending sound."
+        }
+        soundLink = link
+        let problem = host - link.lastSound > 3 ? link.error ?? "It isn't sending any sound." : nil
+        if problem != soundProblem { soundProblem = problem }
+        (program.left, program.right, program.lastLoudAudio) = (now.left, now.right, now.lastLoudAudio)
+    }
+
+    /// macOS treats every sound input as a microphone, and gives silence to an app that isn't allowed to use it.
+    private func checkMicrophonePermission() throws {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: return
+        case .notDetermined:
+            if !hasAskedForMicrophone {
+                hasAskedForMicrophone = true
+                AVCaptureDevice.requestAccess(for: .audio) { _ in }
+            }
+            throw MessageError("macOS is asking for permission to use the microphone. Choose Allow.")
+        default:
+            throw MessageError("macOS isn't letting SermonRecord use sound devices. Turn it on in System Settings > Privacy & Security > Microphone.")
+        }
     }
 
     private func readSources(_ host: Double) {
@@ -223,8 +303,9 @@ final class AppModel {
             if config.id == settings.scene.main {
                 (program.lastVideo, program.width, program.height, program.frameRate) = (now.lastVideo, now.width, now.height, now.frameRate)
             }
-            if config.id == settings.audioSource { (program.left, program.right, program.lastLoudAudio) = (now.left, now.right, now.lastLoudAudio) }
+            if settings.soundDevice == nil, config.id == settings.audioSource { (program.left, program.right, program.lastLoudAudio) = (now.left, now.right, now.lastLoudAudio) }
         }
+        readSoundDevice(host, &program)
         if status != program { status = program }
     }
 
@@ -382,6 +463,7 @@ final class AppModel {
         stopRecording()
         while isFinishing { try? await Task.sleep(for: .milliseconds(100)) }
         for id in inputs.keys { pipeline.removeInput(id) }
+        if soundLink != nil { pipeline.removeInput(soundID) }
         remote.stop()
         log.write("app", "Closed")
         _ = log.contents() // waits until everything is written
@@ -562,11 +644,13 @@ final class AppModel {
         input.sourceError = main?.error
         input.secondsWithoutVideo = host - (status.lastVideo ?? main?.since ?? host)
         if settings.sources.count > 1 { input.sourceName = settings.label(settings.scene.main) }
-        for id in Set([settings.scene.visibleInset, settings.audioSource].compactMap { $0 }) where id != settings.scene.main {
+        for id in Set([settings.scene.visibleInset, settings.soundDevice == nil ? settings.audioSource : nil].compactMap { $0 }) where id != settings.scene.main {
             let hasVideo = sourceStates[id]?.hasVideo ?? false
             let waited = host - (connections[id]?.since ?? 0)
             if !hasVideo, waited > 3 { input.otherSourcesDown.append(settings.label(id)) }
         }
+        input.soundDevice = settings.soundDevice?.name
+        input.soundDeviceProblem = soundProblem
         if isRecording { input.secondsOfSilence = host - max(status.lastLoudAudio ?? 0, recordingSince) }
         input.freeBytes = freeBytes
         input.bytesPerHour = estimatedBytesPerHour
@@ -720,6 +804,12 @@ final class AppModel {
             if let last = s.lastVideo { age = String(format: "%.2f s ago", host - last) }
             parts.append("\(config.label(index)): \(s.videoFrames) frames, \(s.audioPackets) sound packets, \(s.clockRestarts) restarts, last frame \(age)")
         }
+        if let soundInput, let link = soundLink {
+            let s = soundInput.peekStatus()
+            var age = "never"
+            if let last = s.lastAudio { age = String(format: "%.2f s ago", host - last) }
+            parts.append("\(link.device.name): \(s.audioPackets) sound packets, \(s.clockRestarts) restarts, last \(age)")
+        }
         let text = parts.joined(separator: "; ")
         log.write("status", text)
     }
@@ -728,7 +818,7 @@ final class AppModel {
     func saveLog() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "SermonRecord Log \(Date().formatted(.iso8601.year().month().day())).txt"
-        panel.message = "The log has no video, sound or passcode. It does include sermon titles, file names and the names of your video sources."
+        panel.message = "The log has no video, sound or passcode. It does include sermon titles, file names and the names of your video sources and sound devices."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try writeReport(to: url) } catch { errorMessage = "The log couldn't be saved: \(error.localizedDescription)" }
     }

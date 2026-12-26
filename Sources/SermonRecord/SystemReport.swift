@@ -1,7 +1,9 @@
 import AppKit
+import AVFoundation
 import CoreMedia
 import CaptureBridge
 import Foundation
+import SermonMedia
 import VideoToolbox
 
 /// Facts about this Mac for the troubleshooting log.
@@ -25,6 +27,9 @@ enum SystemReport {
         let driverText = (driver as? String) ?? (DeckLinkSource.isDriverInstalled ? "installed" : "not installed")
         lines.append("Blackmagic driver: \(driverText), devices: \(DeckLinkSource.deviceNames())")
         lines.append("NDI installed: \(NDISource.isRuntimeInstalled), sources: \(NDISource.sourceNames())")
+        for device in AudioDevice.inputs() { lines.append("Sound device: \(device.name), \(device.channels) channels, \(Int(device.sampleRate)) Hz") }
+        let permission = AVCaptureDevice.authorizationStatus(for: .audio)
+        lines.append("Microphone permission: \(permission == .authorized ? "allowed" : permission == .notDetermined ? "not asked" : "refused")")
         let keys: Set<URLResourceKey> = [.volumeLocalizedFormatDescriptionKey, .volumeIsLocalKey, .volumeIsInternalKey, .volumeAvailableCapacityKey, .volumeTotalCapacityKey]
         if let v = try? URL(fileURLWithPath: recordingsFolder).resourceValues(forKeys: keys) {
             lines.append("Recordings disk: \(v.volumeLocalizedFormatDescription ?? "?"), local: \(v.volumeIsLocal ?? false), internal: \(v.volumeIsInternal ?? false), free \(v.volumeAvailableCapacity ?? 0) of \(v.volumeTotalCapacity ?? 0) bytes")

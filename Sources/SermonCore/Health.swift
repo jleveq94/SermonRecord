@@ -25,6 +25,10 @@ public struct HealthInput: Sendable {
     public var sourceName: String?
     /// Other sources in use, such as the small picture or the sound, that aren't working.
     public var otherSourcesDown: [String] = []
+    /// The sound device's name, when the sound doesn't come with the video.
+    public var soundDevice: String?
+    /// Why the sound device isn't working.
+    public var soundDeviceProblem: String?
     public var secondsOfSilence = 0.0
     public var freeBytes: Int64?
     public var bytesPerHour: Int64 = 0
@@ -56,9 +60,14 @@ public enum Health {
             issues.append(.init(id: "source-" + name, severity: matters ? .critical : .warning, title: "No signal: \(name)",
                                 advice: "Check that it is on and connected. The recording continues without it."))
         }
+        if let device = i.soundDevice, let problem = i.soundDeviceProblem {
+            issues.append(.init(id: "sound", severity: matters ? .critical : .warning, title: "No sound from \(device)",
+                                advice: problem + " The recording continues without sound, and picks it up again when it returns."))
+        }
         if i.isRecording, issues.isEmpty, i.secondsOfSilence > silenceSeconds {
             issues.append(.init(id: "audio", severity: .critical, title: "No sound",
-                                advice: "The recording is silent. Check the sound board's feed to the camera or switcher."))
+                                advice: i.soundDevice.map { "The recording is silent. Check that the sound board is sending to \($0), and the channels chosen in Settings." }
+                                    ?? "The recording is silent. Check the sound board's feed to the camera or switcher."))
         }
         if let free = i.freeBytes {
             let hours = i.bytesPerHour > 0 ? Double(free - criticalFreeBytes) / Double(i.bytesPerHour) : .infinity

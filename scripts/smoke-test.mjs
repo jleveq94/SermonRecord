@@ -129,6 +129,22 @@ try {
 	await sleep(2000)
 	check(JSON.parse(readFileSync(join(data, 'library.json')))[0].duration > 3, 'the picture in picture recording was saved')
 
+	// A sound device that isn't there: the app says so and still records.
+	app.kill('SIGKILL')
+	await sleep(1000)
+	state = null
+	settings.soundDevice = { uid: 'missing', name: 'Dante Virtual Soundcard', left: 1, right: 2, delayMilliseconds: 0 }
+	writeFileSync(join(data, 'settings.json'), JSON.stringify(settings))
+	launch('record')
+	await connect()
+	await until((s) => s.alertText === 'No sound from Dante Virtual Soundcard', 20, 'a missing sound device is reported')
+	send({ cmd: 'record_start' })
+	await until((s) => s.recording && s.elapsedSeconds >= 3, 15, 'recording works without the sound device')
+	send({ cmd: 'record_stop' })
+	await until((s) => !s.recording, 5, 'that recording stops')
+	await sleep(2000)
+	check(JSON.parse(readFileSync(join(data, 'library.json')))[0].duration > 2, 'the recording without the sound device was saved')
+
 	for (const tab of ['library', 'schedule']) {
 		app.kill('SIGKILL')
 		await sleep(1000)

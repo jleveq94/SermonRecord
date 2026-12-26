@@ -1,6 +1,7 @@
 import AppKit
 import CaptureBridge
 import SermonCore
+import SermonMedia
 import ServiceManagement
 import SwiftUI
 
@@ -8,6 +9,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             VideoSettings().tabItem { Label("Video", systemImage: "video") }
+            SoundSettings().tabItem { Label("Sound", systemImage: "speaker.wave.2") }
             FileSettings().tabItem { Label("Files", systemImage: "folder") }
             RemoteSettings().tabItem { Label("Companion", systemImage: "square.grid.3x3") }
             SupportSettings().tabItem { Label("Support", systemImage: "lifepreserver") }
@@ -32,11 +34,6 @@ private struct VideoSettings: View {
                 sourceSection(binding(config), index: index)
             }
             Section {
-                if model.settings.sources.count > 1 {
-                    Picker("Record sound from", selection: $model.settings.audioSource) {
-                        ForEach(Array(model.settings.sources.enumerated()), id: \.element.id) { index, config in Text(config.label(index)).tag(Optional(config.id)) }
-                    }
-                }
                 if model.settings.sources.count < AppSettings.maxSources {
                     Button("Add Another Source") {
                         model.settings.sources.append(SourceConfig(name: model.settings.sources.count == 1 ? "Slides" : ""))
@@ -119,6 +116,95 @@ private struct VideoSettings: View {
     }
 }
 
+private struct SoundSettings: View {
+    private enum Choice: Hashable { case source(UUID), device(String) }
+    @Environment(AppModel.self) private var model
+    @State private var devices: [AudioDevice] = []
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Record sound from", selection: choice) {
+                    Section("Sound in the video signal") {
+                        ForEach(Array(model.settings.sources.enumerated()), id: \.element.id) { index, config in
+                            Text("With the video: \(config.label(index))").tag(Choice.source(config.id))
+                        }
+                    }
+                    Section("Sound devices on this Mac") {
+                        ForEach(devices) { Text($0.name).tag(Choice.device($0.uid)) }
+                        if let chosen = model.settings.soundDevice, !devices.contains(where: { $0.uid == chosen.uid }) {
+                            Text("\(chosen.name) (not found)").tag(Choice.device(chosen.uid))
+                        }
+                    }
+                }
+                if model.settings.soundDevice != nil {
+                    channelPicker("Left channel", \.left)
+                    channelPicker("Right channel", \.right)
+                    Stepper(value: device(\.delayMilliseconds, 0), in: -500...500, step: 10) {
+                        LabeledContent("Sound timing", value: timingText)
+                    }
+                }
+                if let problem = model.soundProblem {
+                    Text(problem).foregroundStyle(.red)
+                    if problem.contains("Privacy") {
+                        Link("Open Microphone Settings", destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                    }
+                }
+            } footer: {
+                Text(model.settings.soundDevice == nil
+                     ? "This is the sound that comes with the video, such as the sound embedded in an SDI signal (channels 1 and 2) or in NDI."
+                     : "For a mono feed, choose the same channel for left and right. If people's lips move after you hear them, make the sound later. If they move before, make it earlier.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Level") {
+                HStack { Spacer(); LevelMeters(left: model.status.left, right: model.status.right).frame(height: 110); Spacer() }
+            }
+        }
+        .formStyle(.grouped)
+        .task {
+            while !Task.isCancelled {
+                devices = AudioDevice.inputs().sorted { $0.name < $1.name }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private var timingText: String {
+        let delay = model.settings.soundDevice?.delayMilliseconds ?? 0
+        return delay == 0 ? "No change" : "\(abs(delay)) ms \(delay > 0 ? "later" : "earlier")"
+    }
+
+    private var choice: Binding<Choice> {
+        Binding {
+            if let device = model.settings.soundDevice { return .device(device.uid) }
+            return .source(model.settings.audioSource ?? model.settings.sources[0].id)
+        } set: { new in
+            switch new {
+            case .source(let id):
+                var settings = model.settings
+                (settings.soundDevice, settings.audioSource) = (nil, id)
+                model.settings = settings
+            case .device(let uid):
+                guard uid != model.settings.soundDevice?.uid, let device = devices.first(where: { $0.uid == uid }) else { return }
+                model.settings.soundDevice = SoundDevice(uid: uid, name: device.name, left: 1, right: min(2, device.channels))
+            }
+        }
+    }
+
+    private func device(_ path: WritableKeyPath<SoundDevice, Int>, _ fallback: Int) -> Binding<Int> {
+        Binding { model.settings.soundDevice?[keyPath: path] ?? fallback } set: { model.settings.soundDevice?[keyPath: path] = $0 }
+    }
+
+    private func channelPicker(_ title: String, _ path: WritableKeyPath<SoundDevice, Int>) -> some View {
+        let chosen = model.settings.soundDevice
+        let found = devices.first { $0.uid == chosen?.uid }?.channels ?? 0
+        let count = max(found, chosen?.left ?? 1, chosen?.right ?? 1)
+        return Picker(title, selection: device(path, 1)) {
+            ForEach(Array(1...count), id: \.self) { Text("Channel \($0)").tag($0) }
+        }
+    }
+}
+
 private struct SupportSettings: View {
     @Environment(AppModel.self) private var model
     var body: some View {
@@ -127,7 +213,7 @@ private struct SupportSettings: View {
                 Button("Save Troubleshooting Log…") { model.saveLog() }
                 Button("Show Log Files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.log.file]) }
             } header: { Text("Troubleshooting") } footer: {
-                Text("SermonRecord keeps a log of what it does: sources, recordings, warnings and errors, along with details about this Mac. It stays on this Mac until you save it and send it to someone. It has no video, sound or passcode, but it does include sermon titles, file names and the names of your video sources.")
+                Text("SermonRecord keeps a log of what it does: sources, recordings, warnings and errors, along with details about this Mac. It stays on this Mac until you save it and send it to someone. It has no video, sound or passcode, but it does include sermon titles, file names and the names of your video sources and sound devices.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

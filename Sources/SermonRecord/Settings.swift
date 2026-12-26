@@ -26,11 +26,24 @@ struct SourceConfig: Codable, Equatable, Identifiable {
     func label(_ index: Int) -> String { name.isEmpty ? "Source \(index + 1)" : name }
 }
 
+/// A sound device on this Mac, used instead of the sound that comes with the video.
+struct SoundDevice: Codable, Equatable {
+    var uid: String
+    var name: String
+    /// Channels, numbered from 1.
+    var left = 1
+    var right = 2
+    /// Moves the sound later, or earlier if negative, to match the picture.
+    var delayMilliseconds = 0
+}
+
 struct AppSettings: Codable, Equatable {
     static let maxSources = 4
     var sources = [SourceConfig(name: "Camera")]
     /// The source whose sound is recorded. Changing the picture never changes the sound.
     var audioSource: UUID?
+    /// Used instead of `audioSource` when set.
+    var soundDevice: SoundDevice?
     var scene = SceneLayout()
     var quality = QualityPreset.recommended
     var resolution = ResolutionLimit.source
@@ -65,6 +78,7 @@ struct AppSettings: Codable, Equatable {
         }
         read(.sources, \.sources); read(.scene, \.scene)
         audioSource = try? c.decodeIfPresent(UUID.self, forKey: .audioSource)
+        soundDevice = try? c.decodeIfPresent(SoundDevice.self, forKey: .soundDevice)
         // Version 1.1 had a single source.
         if !c.contains(.sources), let old = try? decoder.container(keyedBy: OldKeys.self) {
             sources[0].choice = (try? old.decode(SourceChoice.self, forKey: .source)) ?? .none

@@ -19,6 +19,7 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 ## Set up once
 
 - **SermonRecord > Settings > Video**: choose the source, size and quality, and turn on **Open SermonRecord when this Mac starts**.
+- **Settings > Sound**: keep the sound that comes with the video, or choose a sound device on the Mac, such as Dante Virtual Soundcard or an audio interface, and its channels. macOS then asks for permission to use the microphone, and may ask again after an update. Clap in front of the camera to check that sound and picture match, and adjust **Sound timing** if they don't.
 - **Settings > Files**: choose where recordings go and, if you like, a backup folder.
 - **Schedule** tab: add your weekly services.
 
@@ -32,7 +33,7 @@ The Mac must be switched on, logged in and running the app. SermonRecord keeps i
 
 ## Picture in picture
 
-In **Settings > Video**, choose **Add Another Source**, up to four in total, and pick which one supplies the sound. The **Record** tab then shows a small view of each source. Click one to make it the main picture, and choose **One picture**, **Picture in picture** or **Side by side**. You can change this while recording. What you see is what gets recorded, in one file.
+In **Settings > Video**, choose **Add Another Source**, up to four in total. Pick which one supplies the sound in **Settings > Sound**. The **Record** tab then shows a small view of each source. Click one to make it the main picture, and choose **One picture**, **Picture in picture** or **Side by side**. You can change this while recording. What you see is what gets recorded, in one file.
 
 ## If something goes wrong
 
@@ -46,7 +47,7 @@ If a recording is interrupted, SermonRecord saves what it has and carries on in 
 | `Date - Title - Speaker.mp4` | The trimmed video, copied without loss of quality |
 | `Date - Title - Speaker.m4a` | Audio only |
 
-Video is HEVC (H.265), with stereo sound from the first two channels. Approximate size per hour at 30 frames per second:
+Video is HEVC (H.265), with stereo sound. Approximate size per hour at 30 frames per second:
 
 | Quality | 4K | 1080p |
 | --- | --- | --- |

@@ -2,10 +2,11 @@ import AVFoundation
 import CaptureBridge
 import SermonCore
 
-/// One connected video source: its clock, sound level, newest frame and small preview.
+/// One connected video source or sound device: its clock, sound level, newest frame and small preview.
 public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
     public struct Status: Sendable, Equatable {
         public var lastVideo: Double?
+        public var lastAudio: Double?
         public var lastLoudAudio: Double?
         public var width = 0
         public var height = 0
@@ -99,6 +100,7 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
         let hostTime = lock.withLock {
             peaks = (max(peaks.0, left), max(peaks.1, right))
             status.audioPackets += 1
+            status.lastAudio = now
             if isLoud { status.lastLoudAudio = now }
             return clock.hostTime(source: time, now: now)
         }

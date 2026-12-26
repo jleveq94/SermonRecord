@@ -11,6 +11,7 @@ public final class CapturePipeline: @unchecked Sendable {
     private let lock = NSLock()
     private var layout = SceneLayout()
     private var audioSource: UUID?
+    private var audioDelay = 0.0
     private var inputs: [UUID: SourceInput] = [:]
     private var recorder: Recorder?
     private var waiting = 0
@@ -40,8 +41,9 @@ public final class CapturePipeline: @unchecked Sendable {
         if isMain { queue.async { self.preview.clear() } }
     }
 
-    public func setScene(_ layout: SceneLayout, audioSource: UUID?) {
-        lock.withLock { self.layout = layout; self.audioSource = audioSource }
+    /// `audioDelay` moves the sound later, or earlier if negative, in seconds.
+    public func setScene(_ layout: SceneLayout, audioSource: UUID?, audioDelay: Double = 0) {
+        lock.withLock { self.layout = layout; self.audioSource = audioSource; self.audioDelay = audioDelay }
     }
 
     /// The current time on the recording's timeline, which follows the source of the sound.
@@ -80,7 +82,7 @@ public final class CapturePipeline: @unchecked Sendable {
     }
 
     func receiveAudio(_ samples: UnsafePointer<Float>, frames: Int, sampleRate: Double, from id: UUID, time: Double) {
-        guard let recorder = lock.withLock({ id == audioSource ? self.recorder : nil }) else { return }
-        recorder.appendAudio(Array(UnsafeBufferPointer(start: samples, count: frames * 2)), sampleRate: sampleRate, time: time)
+        let (recorder, delay) = lock.withLock { (id == audioSource ? self.recorder : nil, audioDelay) }
+        recorder?.appendAudio(Array(UnsafeBufferPointer(start: samples, count: frames * 2)), sampleRate: sampleRate, time: time + delay)
     }
 }

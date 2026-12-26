@@ -82,6 +82,18 @@ jobs:
         if: failure()
         run: |
           grep -hE 'error:|Fatal error|unexpected exit' ndi.log | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
+      # BlackHole is a virtual sound device, as Dante Virtual Soundcard is.
+      - name: Record a sound device
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          brew install --cask blackhole-2ch
+          sudo killall coreaudiod; sleep 5
+          REQUIRE_AUDIO=1 swift test --filter AudioDeviceTests 2>&1 | tee audio.log
+      - name: Show sound errors on the commit
+        if: failure()
+        run: |
+          grep -hE 'error:|Fatal error|unexpected exit' audio.log | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
   companion:
     runs-on: ubuntu-latest
     steps:
