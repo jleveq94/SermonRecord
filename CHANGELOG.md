@@ -19,6 +19,8 @@ Newest first. Each heading is a version and its title. The release build copies 
 - Neither one has been tested with a real church account yet, and the Church Community Builder module hasn't been tested inside Companion. Check the Schedule tab before you rely on Planning Center for a service.
 - Planning Center needs a Personal Access Token. It gives the same access as signing in, so create it with an account that can only view plans. It is kept in the Mac's keychain.
 - After you update the app, macOS may ask for permission to use the token. Choose Always Allow. Until then, the last known times are used.
+- A planned service takes the place of a weekly one when their times mostly overlap. Otherwise both are recorded.
+- When one service closely follows another, the extra minutes are shortened so that they don't overlap.
 - Changes to the times in Planning Center are not picked up while a recording is running. To make it stop later, choose Change in the Schedule tab.
 - The troubleshooting log now also includes the services, sermon titles and speakers from your plans. It never includes the token.
 - Church Community Builder needs an API user, which an administrator creates. The attached readme explains how. Only approved public events appear.

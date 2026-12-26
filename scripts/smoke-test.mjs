@@ -147,7 +147,8 @@ try {
 	await sleep(2000)
 	check(JSON.parse(readFileSync(join(data, 'library.json')))[0].duration > 2, 'the recording without the sound device was saved')
 
-	// Planning Center: a service that began a minute ago is recorded in place of the weekly one, with its sermon details.
+	// Planning Center: a service that began a minute ago is recorded, with its sermon details.
+	// The one-minute service from the start of this test is still in the schedule, and must not cancel it.
 	app.kill('SIGKILL')
 	await sleep(1000)
 	state = null
@@ -187,6 +188,7 @@ try {
 } catch (error) {
 	screenshot('failure')
 	console.log(`error: ${error.message}`)
+	try { console.log('::error title=App log::' + readFileSync(join(data, 'log.txt'), 'utf8').split('\n').slice(-25).join('\n').replaceAll('%', '%25').replaceAll('\n', '%0A')) } catch {}
 	process.exitCode = 1
 } finally {
 	app?.kill('SIGKILL')
