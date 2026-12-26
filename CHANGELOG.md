@@ -2,6 +2,25 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
+## v1.5.0: Church Community Builder in the app
+
+**New**
+- Connect SermonRecord to Church Community Builder (Pushpay ChMS) in its own tab in Settings, and choose which events in your church calendar to record. Recording starts a few minutes early and stops a few minutes late. SermonRecord only reads the calendar and never changes it.
+- The title, speaker and scripture are filled in from lines in the event's description, such as "Sermon: The Title" and "Speaker: The Name". You can also use the event's name as the title. Anything you type yourself is kept.
+- Your weekly services are still used when there is no matching event, and changes you make by hand always win. If Planning Center has the same service, its times are used and it is recorded once.
+- A warning appears if the calendar can't be read for a while. The last known times are still recorded.
+
+**Improved**
+- Check Now in the Planning Center tab also looks for new service types.
+
+**Good to know**
+- Not yet tested with a real church account. Check the Schedule tab and make a trial recording before you rely on it for a service.
+- An administrator needs to create an API user in Church Community Builder. It is separate from your own login, and is kept in the Mac's keychain. After you update the app, macOS may ask for permission to use it. Choose Always Allow.
+- Only approved public events can be read, and everyone who can see the calendar can read the description.
+- Set the Mac to your church's time zone, because the calendar doesn't say which one it uses.
+- The troubleshooting log now also includes the events you chose and their details. It never includes your church address or the API user.
+- The Church Community Builder module for Companion is separate and hasn't changed. You don't need it for this.
+
 ## v1.4.0: Planning Center, and Church Community Builder for Companion
 
 **New: Planning Center**

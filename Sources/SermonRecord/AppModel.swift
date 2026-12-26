@@ -63,9 +63,10 @@ final class AppModel {
     private(set) var remoteStatus = ""
     /// Title, speaker and scripture for the current or next recording.
     var draft = SermonDetails()
-    /// The parts of the draft that came from Planning Center.
+    /// The parts of the draft that came from Planning Center or Church Community Builder.
     private(set) var filled = SermonDetails()
-    let planningCenter = PlanningCenterSync()
+    let planningCenter = PlanReaders.planningCenter()
+    let churchCommunityBuilder = PlanReaders.churchCommunityBuilder()
     var errorMessage: String?
 
     var isRecording: Bool { current != nil }
@@ -161,6 +162,10 @@ final class AppModel {
             schedule.recordsPlanned = settings.planningCenter.recordsPlannedTimes
             planningCenter.refresh(after: 2) // waits for someone who is still typing
         }
+        if settings.churchCommunityBuilder != old.churchCommunityBuilder {
+            schedule.recordsEvents = settings.churchCommunityBuilder.recordsEventTimes
+            churchCommunityBuilder.refresh(after: 2)
+        }
     }
 
     private func tick() {
@@ -181,7 +186,7 @@ final class AppModel {
         if tickCount % 20 == 1 { measureDisk() }
         checkHealth(host)
         runSchedule(host)
-        updateFromPlanningCenter()
+        updatePlans()
         fillDraft()
         if let free = freeBytes, free < Health.criticalFreeBytes, isRecording, !isFinishing {
             // Stop while there is still room to close the file properly.
@@ -193,10 +198,10 @@ final class AppModel {
         logStatus(host)
     }
 
-    // MARK: Planning Center
+    // MARK: Planning Center and Church Community Builder
 
     func connectPlanningCenter(clientID: String, secret: String) async throws {
-        let types = try await planningCenter.connect(clientID: clientID, secret: secret)
+        let types = try await planningCenter.connect(account: clientID, secret: secret)
         log.write("planning center", "Connected, \(types.count) service types")
         var options = settings.planningCenter
         options.isConnected = true
@@ -211,22 +216,60 @@ final class AppModel {
         log.write("planning center", "Disconnected")
     }
 
-    private func updateFromPlanningCenter() {
-        let options = settings.planningCenter
-        guard options.isConnected else { return }
+    func connectChurchCommunityBuilder(address: String, username: String, password: String) async throws {
+        let account = ChurchCommunityBuilderClient.account(address: address, username: username)
+        let events = try await churchCommunityBuilder.connect(account: account, secret: password)
+        log.write("church community builder", "Connected, \(events.count) different events")
+        settings.churchCommunityBuilder.isConnected = true
+    }
+
+    func disconnectChurchCommunityBuilder() {
+        churchCommunityBuilder.disconnect()
+        // Another church may be connected next.
+        settings.churchCommunityBuilder.isConnected = false
+        settings.churchCommunityBuilder.events = []
+        schedule.updatePlanned(.init(services: []), from: .churchCommunityBuilder, now: Date(), isRecording: false)
+        log.write("church community builder", "Disconnected")
+    }
+
+    private func updatePlans() {
+        guard settings.planningCenter.isConnected || settings.churchCommunityBuilder.isConnected else { return }
         let isNear = isRecording || nextOccurrence.map { $0.start.timeIntervalSince(now) < 2 * 3600 } ?? false
-        planningCenter.tick(options, isServiceNear: isNear, log: log) { [self] fetch in
+        updatePlans(from: planningCenter, \.planningCenter, isConnected: settings.planningCenter.isConnected, isNear: isNear)
+        updatePlans(from: churchCommunityBuilder, \.churchCommunityBuilder, isConnected: settings.churchCommunityBuilder.isConnected, isNear: isNear)
+    }
+
+    private func updatePlans<Reader: PlanReader>(from sync: PlanSync<Reader>, _ path: KeyPath<AppSettings, Reader.Options>, isConnected: Bool, isNear: Bool) where Reader.Options: Equatable {
+        guard isConnected else { return }
+        let options = settings[keyPath: path]
+        sync.tick(options, isServiceNear: isNear, log: log) { [self] fetch in
             // Settings that changed in the meantime are about to be used for another try.
-            guard settings.planningCenter == options else { return }
+            guard settings[keyPath: path] == options else { return }
             let old = schedule.planned
-            schedule.updatePlanned(fetch, now: Date(), isRecording: isRecording)
-            if schedule.planned != old { log.write("planning center", "Schedule updated, \(schedule.planned.count) service times") }
+            schedule.updatePlanned(fetch, from: sync.source, now: Date(), isRecording: isRecording)
+            if schedule.planned != old {
+                log.write(sync.source.name.lowercased(), "Schedule updated, \(schedule.planned.filter { $0.source == sync.source }.count) service times")
+            }
         }
+    }
+
+    /// The services that fill in the title, speaker and scripture.
+    var fillingSources: [PlanSource] {
+        (settings.planningCenter.isConnected && settings.planningCenter.fillsDetails ? [.planningCenter] : [])
+            + (settings.churchCommunityBuilder.isConnected && settings.churchCommunityBuilder.fillsDetails ? [.churchCommunityBuilder] : [])
+    }
+
+    /// Planning Center comes first, and an event can fill in what it leaves empty.
+    func plannedDetails(of occurrence: Occurrence?) -> SermonDetails {
+        let sources = fillingSources
+        let planned = sources.contains(.planningCenter) ? occurrence?.planned?.details : nil
+        let event = sources.contains(.churchCommunityBuilder) ? occurrence?.event?.details : nil
+        return (planned ?? SermonDetails()).completed(from: event ?? SermonDetails())
     }
 
     /// Fills in the title, speaker and scripture of the current recording, or of a service in the next hours.
     private func fillDraft() {
-        guard settings.planningCenter.isConnected, settings.planningCenter.fillsDetails, !isFinishing else { return }
+        guard !fillingSources.isEmpty, !isFinishing else { return }
         let target: Occurrence?
         if isRecording {
             guard let active = activeOccurrence else { return }
@@ -236,7 +279,7 @@ final class AppModel {
             target = schedule.occurrences(from: now, to: now.addingTimeInterval(12 * 3600), calendar: calendar).first { !$0.isHandled(in: handled) }
         }
         var newDraft = draft, newFilled = filled
-        newDraft.fill(from: target?.planned?.details ?? SermonDetails(), filled: &newFilled)
+        newDraft.fill(from: plannedDetails(of: target), filled: &newFilled)
         if newDraft != draft { draft = newDraft }
         if newFilled != filled { filled = newFilled }
     }
@@ -244,7 +287,7 @@ final class AppModel {
     /// What Planning Center says now about a finished recording.
     func plannedDetails(of recording: Recording) async throws -> SermonDetails {
         guard let plan = recording.plan else { return SermonDetails() }
-        return try await planningCenter.details(of: plan, settings.planningCenter)
+        return try await planningCenter.savedClient().details(of: plan, settings.planningCenter)
     }
 
     // MARK: Video sources
@@ -495,7 +538,9 @@ final class AppModel {
             activeOccurrence = nil
             isFinishing = false
             nextBackupAttempt = 0
-            planningCenter.refresh() // for changes to the times that waited for the recording to end
+            // For changes to the times that waited for the recording to end.
+            planningCenter.refresh()
+            churchCommunityBuilder.refresh()
             if continuesAfterFinish { continueRecording(occurrence) }
         }
     }
@@ -735,6 +780,10 @@ final class AppModel {
             found.append(HealthIssue(id: "planning-center", severity: .warning, title: "Planning Center isn't updating",
                                      advice: problem + " Services that are already in the schedule are still recorded."))
         }
+        if settings.churchCommunityBuilder.isConnected, let problem = churchCommunityBuilder.warning(host) {
+            found.append(HealthIssue(id: "church-community-builder", severity: .warning, title: "Church Community Builder isn't updating",
+                                     advice: problem + " Services that are already in the schedule are still recorded."))
+        }
         if found != issues {
             let old = Set(issues.map(\.title)), new = Set(found.map(\.title))
             for issue in found where !old.contains(issue.title) { log.write("warning", "\(issue.title): \(issue.advice)") }
@@ -889,7 +938,7 @@ final class AppModel {
     func saveLog() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "SermonRecord Log \(Date().formatted(.iso8601.year().month().day())).txt"
-        panel.message = "The log has no video, sound, passcode or Planning Center token. It does include service names, sermon titles, speaker names, file names and the names of your video sources and sound devices."
+        panel.message = "The log has no video, sound, passcode or logins for Planning Center or Church Community Builder. It does include service names, sermon titles, speaker names, file names and the names of your video sources and sound devices."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try writeReport(to: url) } catch { errorMessage = "The log couldn't be saved: \(error.localizedDescription)" }
     }

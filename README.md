@@ -41,6 +41,23 @@ Good to know:
 - Changed times are not picked up during a recording. Use **Change** in the **Schedule** tab to make a recording stop later.
 - If the title was added after the service, open **More > Title and Speaker** in the **Recordings** tab and choose **Use Planning Center**.
 
+## Church Community Builder
+
+SermonRecord can also read the public calendar of Church Community Builder (Pushpay ChMS), to record at the times of the events you choose. It never changes anything there.
+
+1. In Church Community Builder, an administrator opens **Settings > API** and creates an API user for SermonRecord. On its **Services** tab, tick only `public_calendar_listing`.
+2. In **Settings > Church Community Builder**, enter your church address and that API user, and choose **Connect**. They are kept in the Mac's keychain.
+3. Choose the events that take place in this room, and how many minutes early to start and late to stop.
+4. To fill in the sermon details, write them in the event's description, each on its own line: "Sermon: The Title", "Speaker: The Name" and "Scripture: John 3:16". You can also use the event's name as the title.
+
+Good to know:
+
+- Only approved public events can be read. Every event with a name you chose is used.
+- Event times have no time zone, so the Mac must be set to your church's.
+- Weekly services, dates changed by hand, updates and changes during a recording work as they do for Planning Center. If both have the same service, the times in Planning Center are used.
+
+The separate Companion module below isn't needed for this. It shows events on buttons.
+
 ## Each week
 
 - **Record** tab: type the title and speaker. Recording starts and stops by itself, or use the big button.
@@ -53,7 +70,7 @@ In **Settings > Video**, choose **Add Another Source**, up to four in total. Pic
 
 ## If something goes wrong
 
-If a recording is interrupted, SermonRecord saves what it has and carries on in a new file. Choose **Help > Save Troubleshooting Log** to save one text file to send for support. It has no video, sound, passcode or Planning Center token, but it does include service names, sermon titles, speaker names, file names and source names.
+If a recording is interrupted, SermonRecord saves what it has and carries on in a new file. Choose **Help > Save Troubleshooting Log** to save one text file to send for support. It has no video, sound, passcode or logins for Planning Center or Church Community Builder, but it does include service names, sermon titles, speaker names, file names and source names.
 
 ## Files
 
@@ -85,7 +102,7 @@ To release, publish a GitHub release on `main`, using the version at the top of 
 
 | Folder | Purpose |
 | --- | --- |
-| `Sources/SermonCore` | Schedule, naming, backup, warnings, remote protocol, reading Planning Center |
+| `Sources/SermonCore` | Schedule, naming, backup, warnings, remote protocol, reading Planning Center and Church Community Builder |
 | `Sources/CaptureBridge` | Blackmagic and NDI input |
 | `Sources/SermonMedia` | Recording, trimming, Companion server |
 | `Sources/SermonRecord` | The app's screens |

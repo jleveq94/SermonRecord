@@ -14,8 +14,10 @@ const data = join(root, 'data')
 const movies = join(root, 'movies')
 const backup = join(root, 'backup')
 const planning = join(root, 'planning')
+const ccb = join(root, 'ccb')
 mkdirSync(data)
 mkdirSync(planning)
+mkdirSync(ccb)
 mkdirSync(backup)
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const check = (ok, text) => {
@@ -38,7 +40,7 @@ writeFileSync(join(data, 'settings.json'), JSON.stringify({
 
 let app
 const launch = (tab) => {
-	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', [], { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_PLANNING_CENTER_TEST: planning, SERMONRECORD_TAB: tab }, stdio: 'inherit' })
+	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', [], { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_PLANNING_CENTER_TEST: planning, SERMONRECORD_CCB_TEST: ccb, SERMONRECORD_TAB: tab }, stdio: 'inherit' })
 }
 const screenshot = (name) => {
 	try { execFileSync('screencapture', ['-x', join(shots, name + '.png')]) } catch (error) { console.log('no screenshot:', error.message) }
@@ -175,6 +177,32 @@ try {
 	await sleep(3000)
 	check(!state.recording, 'it is not recorded a second time')
 	check(readdirSync(movies).some((name) => name.includes('Planned Sermon - Planned Speaker - John 3.16')), 'the file is named from Planning Center')
+
+	// Church Community Builder: the chosen event is recorded, and the other one isn't.
+	app.kill('SIGKILL')
+	await sleep(1000)
+	state = null
+	// Without the service above, which is still going on and comes first.
+	writeFileSync(join(data, 'schedule.json'), JSON.stringify({ weekly: [weekly], changes: [], specials: [] }))
+	const two = (n) => String(n).padStart(2, '0')
+	const eventStart = new Date(Date.now() - 60_000)
+	const eventEnd = new Date(eventStart.getTime() + 3_600_000)
+	const clock = (d) => [d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(':')
+	const item = (id, name, description) => `<item><date>${eventStart.getFullYear()}-${two(eventStart.getMonth() + 1)}-${two(eventStart.getDate())}</date><event_name ccb_id="${id}">${name}</event_name><event_description>${description}</event_description><start_time>${clock(eventStart)}</start_time><end_time>${clock(eventEnd)}</end_time></item>`
+	writeFileSync(join(ccb, 'calendar.xml'), `<?xml version="1.0" encoding="UTF-8"?><ccb_api><response><items count="2">${item(1, 'Choir', '')}${item(2, 'Evening Worship', 'Welcome&lt;br /&gt;Sermon: Calendar Sermon&lt;br /&gt;Speaker: Calendar Speaker')}</items></response></ccb_api>`)
+	settings.planningCenter.isConnected = false
+	settings.churchCommunityBuilder = { isConnected: true, events: ['Evening Worship'], minutesEarly: 0, minutesLate: 0 }
+	writeFileSync(join(data, 'settings.json'), JSON.stringify(settings))
+	launch('record')
+	await connect()
+	await until((s) => s.recording && s.serviceName === 'Evening Worship' && s.elapsedSeconds >= 3, 30, 'an event from Church Community Builder is recorded')
+	check(state.title === 'Calendar Sermon' && state.speaker === 'Calendar Speaker', 'the sermon details came from Church Community Builder')
+	screenshot('church-community-builder')
+	send({ cmd: 'record_stop' })
+	await until((s) => !s.recording, 5, 'that recording stops too')
+	await sleep(3000)
+	check(!state.recording, 'it is not recorded a second time, and neither is the other event')
+	check(readdirSync(movies).some((name) => name.includes('Calendar Sermon - Calendar Speaker')), 'the file is named from Church Community Builder')
 
 	for (const tab of ['library', 'schedule']) {
 		app.kill('SIGKILL')

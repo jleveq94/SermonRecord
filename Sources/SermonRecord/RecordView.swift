@@ -39,7 +39,7 @@ struct RecordView: View {
             }
             .textFieldStyle(.roundedBorder).controlSize(.large)
             if isFilledIn {
-                Text("Filled in from Planning Center. You can type over it.").font(.caption).foregroundStyle(.secondary)
+                Text("Filled in from \(model.fillingSources.map(\.name).joined(separator: " and ")). You can type over it.").font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -47,7 +47,7 @@ struct RecordView: View {
     }
 
     private var isFilledIn: Bool {
-        [\SermonDetails.title, \.speaker, \.scripture].contains { !model.filled[keyPath: $0].isEmpty && model.filled[keyPath: $0] == model.draft[keyPath: $0] }
+        !model.fillingSources.isEmpty && [\SermonDetails.title, \.speaker, \.scripture].contains { !model.filled[keyPath: $0].isEmpty && model.filled[keyPath: $0] == model.draft[keyPath: $0] }
     }
 
     private var placeholder: some View {

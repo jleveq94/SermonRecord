@@ -54,6 +54,7 @@ struct AppSettings: Codable, Equatable {
     var remotePort: UInt16 = 8771
     var remotePasscode = ""
     var planningCenter = PlanningCenterOptions()
+    var churchCommunityBuilder = ChurchCommunityBuilderOptions()
 
     init() { repairScene() }
 
@@ -90,7 +91,7 @@ struct AppSettings: Codable, Equatable {
         read(.folderPath, \.folderPath); read(.cleanupWeeks, \.cleanupWeeks)
         backupPath = try? c.decodeIfPresent(String.self, forKey: .backupPath)
         read(.remoteEnabled, \.remoteEnabled); read(.remotePort, \.remotePort); read(.remotePasscode, \.remotePasscode)
-        read(.planningCenter, \.planningCenter)
+        read(.planningCenter, \.planningCenter); read(.churchCommunityBuilder, \.churchCommunityBuilder)
     }
 }
 

@@ -3,9 +3,9 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// One time of a plan in Planning Center Services, with extra minutes at both ends.
+/// One time of a plan in Planning Center Services, or an event in Church Community Builder, with extra minutes at both ends.
 public struct PlannedService: Codable, Hashable, Identifiable, Sendable {
-    /// Always the same for the same time in Planning Center.
+    /// Always the same for the same time there.
     public var id: UUID
     public var planID: String
     public var serviceTypeID: String
@@ -13,13 +13,16 @@ public struct PlannedService: Codable, Hashable, Identifiable, Sendable {
     public var start: Date
     public var end: Date
     public var details: SermonDetails
+    /// Where it comes from. Empty for Planning Center, as in version 1.4.
+    var calendar: PlanSource?
+    public var source: PlanSource { calendar ?? .planningCenter }
 
     public init(timeID: String, planID: String, serviceTypeID: String, name: String, start: Date, end: Date, details: SermonDetails = .init()) {
         id = Self.uuid(timeID)
         self.planID = planID; self.serviceTypeID = serviceTypeID; self.name = name; self.start = start; self.end = end; self.details = details
     }
 
-    public var plan: PlanLink { PlanLink(planID: planID, serviceTypeID: serviceTypeID) }
+    public var plan: PlanLink? { source == .planningCenter ? PlanLink(planID: planID, serviceTypeID: serviceTypeID) : nil }
 
     private static func uuid(_ text: String) -> UUID {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325 // FNV-1a
@@ -74,7 +77,7 @@ public struct PlanningCenterOptions: Codable, Equatable, Sendable {
     }
 }
 
-public enum PlanningCenterError: LocalizedError, Equatable {
+public enum PlanningCenterError: LocalizedError, PlanReaderError, Equatable {
     case unauthorized, forbidden, notFound, tooManyRequests(retryAfter: Double), server(Int), unreadable
     public var errorDescription: String? {
         switch self {
@@ -86,23 +89,17 @@ public enum PlanningCenterError: LocalizedError, Equatable {
         case .unreadable: return "Planning Center sent something SermonRecord doesn't understand."
         }
     }
+    public var needsAttention: Bool { [.unauthorized, .forbidden, .notFound].contains(self) }
+    public var retryDelay: Double {
+        if case .tooManyRequests(let seconds) = self { return max(seconds, 60) }
+        return 300
+    }
 }
 
 /// Reads plans from Planning Center Services. It never changes anything there.
 /// API reference: https://api.planningcenteronline.com/docs
-public struct PlanningCenterClient: Sendable {
+public struct PlanningCenterClient: PlanReader {
     public typealias Send = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
-
-    public struct Fetch: Sendable {
-        public var services: [PlannedService]
-        /// Plans whose sermon details weren't looked up, because they are too far ahead or it failed.
-        public var plansWithoutDetails: Set<String> = []
-        public var detailsError: Error?
-
-        public init(services: [PlannedService], plansWithoutDetails: Set<String> = [], detailsError: Error? = nil) {
-            self.services = services; self.plansWithoutDetails = plansWithoutDetails; self.detailsError = detailsError
-        }
-    }
 
     static let base = URL(string: "https://api.planningcenteronline.com/services/v2/")!
     private let authorization: String
@@ -115,6 +112,8 @@ public struct PlanningCenterClient: Sendable {
 
     // MARK: Requests
 
+    public func choices() async throws -> [PlanningCenterServiceType] { try await serviceTypes() }
+
     public func serviceTypes() async throws -> [PlanningCenterServiceType] {
         try await all("service_types", ["order": "sequence"]).data
             .filter { $0.attributes.archivedAt == nil && $0.attributes.deletedAt == nil }
@@ -122,9 +121,9 @@ public struct PlanningCenterClient: Sendable {
     }
 
     /// The service times from yesterday until six weeks from now. Sermon details are looked up for the coming days only.
-    public func services(_ options: PlanningCenterOptions, now: Date) async throws -> Fetch {
+    public func services(_ options: PlanningCenterOptions, now: Date) async throws -> PlanFetch {
         let after = now.addingTimeInterval(-86_400), before = now.addingTimeInterval(42 * 86_400), detailsBefore = now.addingTimeInterval(8 * 86_400)
-        var fetch = Fetch(services: [])
+        var fetch = PlanFetch(services: [])
         for type in options.serviceTypes {
             let query = ["filter": "after", "after": Self.format(after), "order": "sort_date", "include": "plan_times"]
             let plans = try await all("service_types/\(type.id)/plans", query, maxPages: 2)

@@ -44,7 +44,7 @@ struct PlanningCenterSettings: View {
             }
             if let problem = sync.problem { Text(problem).foregroundStyle(.red) }
             HStack {
-                Button("Check Now") { sync.refresh() }.disabled(sync.isBusy)
+                Button("Check Now") { sync.checkNow() }.disabled(sync.isBusy)
                 Button("Disconnect", role: .destructive) { model.disconnectPlanningCenter() }
             }
         }

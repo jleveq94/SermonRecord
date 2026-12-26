@@ -74,8 +74,11 @@ public struct Occurrence: Hashable, Identifiable, Sendable {
     public var isChanged: Bool
     /// The matching service in Planning Center, whichever of the two the times come from.
     public var planned: PlannedService?
-    /// The times come from Planning Center.
-    public var isPlanned = false
+    /// The matching event in Church Community Builder, in the same way.
+    public var event: PlannedService?
+    /// Where the times come from, if not from this app.
+    public var timesFrom: PlanSource?
+    var service: PlannedService? { timesFrom == .churchCommunityBuilder ? event : planned }
     /// Occurrences that this one takes the place of. If one of them was recorded, this one was too.
     public var replaces: Set<String> = []
     public func isHandled(in handled: Set<String>) -> Bool { handled.contains(id) || !handled.isDisjoint(with: replaces) }
@@ -90,13 +93,15 @@ public struct Schedule: Codable, Equatable, Sendable {
     public var weekly: [WeeklyService]
     public var specials: [SpecialService]
     public var changes: [DateChange]
-    /// From Planning Center.
+    /// From Planning Center and Church Community Builder.
     public var planned: [PlannedService]
     /// Whether to record at the times in Planning Center, or only use its sermon details.
     public var recordsPlanned: Bool
+    /// The same for Church Community Builder.
+    public var recordsEvents: Bool
     public init(weekly: [WeeklyService] = [], specials: [SpecialService] = [], changes: [DateChange] = [],
-                planned: [PlannedService] = [], recordsPlanned: Bool = true) {
-        self.weekly = weekly; self.specials = specials; self.changes = changes; self.planned = planned; self.recordsPlanned = recordsPlanned
+                planned: [PlannedService] = [], recordsPlanned: Bool = true, recordsEvents: Bool = true) {
+        self.weekly = weekly; self.specials = specials; self.changes = changes; self.planned = planned; self.recordsPlanned = recordsPlanned; self.recordsEvents = recordsEvents
     }
 
     public init(from decoder: Decoder) throws {
@@ -107,12 +112,13 @@ public struct Schedule: Codable, Equatable, Sendable {
         // Added in version 1.4. These come back by themselves, so a problem here must not lose the rest.
         planned = (try? c.decodeIfPresent([PlannedService].self, forKey: .planned)) ?? []
         recordsPlanned = (try? c.decodeIfPresent(Bool.self, forKey: .recordsPlanned)) ?? true
+        recordsEvents = (try? c.decodeIfPresent(Bool.self, forKey: .recordsEvents)) ?? true
     }
 
     /// Windows that overlap the given range, in start order.
     ///
-    /// When a service is both in Planning Center and in this app, it appears once. Special services and dates that
-    /// someone changed or skipped by hand win over Planning Center, which wins over the usual weekly times.
+    /// When the same service is in more than one place, it appears once. Special services and dates that someone changed
+    /// or skipped by hand win over Planning Center, then come Church Community Builder and the usual weekly times.
     public func occurrences(from: Date, to: Date, calendar: Calendar, includeSkipped: Bool = false) -> [Occurrence] {
         var result: [Occurrence] = []
         var fromPlans: [Occurrence] = []
@@ -151,7 +157,8 @@ public struct Schedule: Codable, Equatable, Sendable {
         }
         for p in planned where p.start < p.end {
             var o = Occurrence(serviceID: p.id, day: Day(p.start, calendar: calendar), name: p.name, start: p.start, end: p.end,
-                               isSpecial: false, isSkipped: false, isChanged: false, planned: p, isPlanned: true)
+                               isSpecial: false, isSkipped: false, isChanged: false, timesFrom: p.source)
+            if p.source == .planningCenter { o.planned = p } else { o.event = p }
             switch changes.last(where: { $0.serviceID == p.id && $0.day == o.day })?.kind {
             case .skipped: (o.isSkipped, o.isChanged) = (true, true)
             case .times(let start, let end):
@@ -174,30 +181,39 @@ public struct Schedule: Codable, Equatable, Sendable {
         func isCovered(_ o: Occurrence, by others: [Occurrence]) -> Bool {
             others.reduce(0) { $0 + max(0, o.overlap($1.start, $1.end)) } >= o.end.timeIntervalSince(o.start) / 2
         }
-        var kept: [Occurrence] = []
-        if recordsPlanned {
-            let byHand = result.filter { $0.isSpecial || $0.isChanged }
-            kept = plans.filter { !isCovered($0, by: byHand) }
-            let replaced = result.filter { !$0.isSpecial && !$0.isChanged && isCovered($0, by: kept) }
-            let ids = Set(replaced.map(\.id))
-            result.removeAll { ids.contains($0.id) }
-            for i in kept.indices { kept[i].replaces = Set(replaced.filter { kept[i].matches($0.start, $0.end) }.map(\.id)) }
+        func best(_ o: Occurrence, from source: PlanSource) -> PlannedService? {
+            plans.filter { $0.timesFrom == source && o.matches($0.start, $0.end) }.max { o.overlap($0.start, $0.end) < o.overlap($1.start, $1.end) }?.service
         }
-        let keptIDs = Set(kept.map(\.id))
+        let byHand = result.filter { $0.isSpecial || $0.isChanged }
+        let events = recordsEvents ? plans.filter { $0.timesFrom == .churchCommunityBuilder } : []
+        var kept = recordsPlanned ? plans.filter { $0.timesFrom == .planningCenter && !isCovered($0, by: byHand + events.filter(\.isChanged)) } : []
+        let stronger = byHand + kept
+        kept += events.filter { !isCovered($0, by: stronger) }
+        let keptIDs = Set(kept.map(\.id)), dropped = plans.filter { !keptIDs.contains($0.id) }
+
+        let replaced = result.filter { !$0.isSpecial && !$0.isChanged && isCovered($0, by: kept) }
+        let ids = Set(replaced.map(\.id))
+        result.removeAll { ids.contains($0.id) }
         for i in result.indices {
-            let matching = plans.filter { result[i].matches($0.start, $0.end) }
-            result[i].replaces = Set(matching.map(\.id)).subtracting(keptIDs)
-            result[i].planned = matching.max { result[i].overlap($0.start, $0.end) < result[i].overlap($1.start, $1.end) }?.planned
+            result[i].replaces = Set(dropped.filter { result[i].matches($0.start, $0.end) }.map(\.id))
+            result[i].planned = best(result[i], from: .planningCenter)
+            result[i].event = best(result[i], from: .churchCommunityBuilder)
+        }
+        for i in kept.indices {
+            let others = replaced + dropped.filter { $0.timesFrom != kept[i].timesFrom }
+            kept[i].replaces = Set(others.filter { kept[i].matches($0.start, $0.end) }.map(\.id))
+            if kept[i].timesFrom == .planningCenter { kept[i].event = best(kept[i], from: .churchCommunityBuilder) }
+            else { kept[i].planned = best(kept[i], from: .planningCenter) }
         }
         result += kept
     }
 
-    /// Takes over what was just read from Planning Center.
+    /// Takes over what was just read from Planning Center or Church Community Builder.
     ///
     /// While something records, only sermon details change, so that a recording never stops early or starts twice.
     /// A service that has begun stays even if its plan is gone, or its weekly service would start recording instead.
-    public mutating func updatePlanned(_ fetch: PlanningCenterClient.Fetch, now: Date, isRecording: Bool) {
-        let old = Dictionary(planned.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+    public mutating func updatePlanned(_ fetch: PlanFetch, from source: PlanSource = .planningCenter, now: Date, isRecording: Bool) {
+        let old = Dictionary(planned.filter { $0.source == source }.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         var new = Dictionary(fetch.services.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         for (id, service) in new {
             if fetch.plansWithoutDetails.contains(service.planID), let known = old[id], known.details != SermonDetails() { new[id]!.details = known.details }
@@ -206,7 +222,7 @@ public struct Schedule: Codable, Equatable, Sendable {
             for i in planned.indices { if let details = new[planned[i].id]?.details { planned[i].details = details } }
         } else {
             for (id, service) in old where new[id] == nil && service.start <= now { new[id] = service }
-            let sorted = new.values.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+            let sorted = (planned.filter { $0.source != source } + new.values).sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
             if sorted != planned { planned = sorted }
         }
     }
