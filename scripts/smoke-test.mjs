@@ -13,7 +13,9 @@ const root = mkdtempSync(join(tmpdir(), 'sermonrecord-'))
 const data = join(root, 'data')
 const movies = join(root, 'movies')
 const backup = join(root, 'backup')
+const planning = join(root, 'planning')
 mkdirSync(data)
+mkdirSync(planning)
 mkdirSync(backup)
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const check = (ok, text) => {
@@ -36,7 +38,7 @@ writeFileSync(join(data, 'settings.json'), JSON.stringify({
 
 let app
 const launch = (tab) => {
-	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', [], { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_TAB: tab }, stdio: 'inherit' })
+	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', [], { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_PLANNING_CENTER_TEST: planning, SERMONRECORD_TAB: tab }, stdio: 'inherit' })
 }
 const screenshot = (name) => {
 	try { execFileSync('screencapture', ['-x', join(shots, name + '.png')]) } catch (error) { console.log('no screenshot:', error.message) }
@@ -144,6 +146,34 @@ try {
 	await until((s) => !s.recording, 5, 'that recording stops')
 	await sleep(2000)
 	check(JSON.parse(readFileSync(join(data, 'library.json')))[0].duration > 2, 'the recording without the sound device was saved')
+
+	// Planning Center: a service that began a minute ago is recorded in place of the weekly one, with its sermon details.
+	app.kill('SIGKILL')
+	await sleep(1000)
+	state = null
+	const reply = (name, body) => writeFileSync(join(planning, name + '.json'), JSON.stringify(body))
+	const planStart = new Date(Date.now() - 60_000)
+	const planTime = { type: 'PlanTime', id: '11', attributes: { time_type: 'service', starts_at: planStart.toISOString(), ends_at: new Date(planStart.getTime() + 3_600_000).toISOString() } }
+	reply('service_types', { data: [{ type: 'ServiceType', id: '7', attributes: { name: 'Weekend' } }] })
+	reply('service_types_7_plans', {
+		data: [{ type: 'Plan', id: '1', attributes: { title: 'Planned Sermon', sort_date: planStart.toISOString() }, relationships: { plan_times: { data: [{ type: 'PlanTime', id: '11' }] } } }],
+		included: [planTime],
+	})
+	reply('service_types_7_plans_1_items', { data: [{ type: 'Item', id: '1', attributes: { title: 'Scripture: John 3:16', item_type: 'item' } }] })
+	reply('service_types_7_plans_1_team_members', { data: [{ type: 'PlanPerson', id: '1', attributes: { name: 'Planned Speaker', team_position_name: 'Speaker', status: 'C' } }] })
+	delete settings.soundDevice
+	settings.planningCenter = { isConnected: true, serviceTypes: [{ id: '7', name: 'Weekend' }], minutesEarly: 0, minutesLate: 0 }
+	writeFileSync(join(data, 'settings.json'), JSON.stringify(settings))
+	launch('record')
+	await connect()
+	await until((s) => s.recording && s.serviceName === 'Weekend' && s.elapsedSeconds >= 3, 30, 'a service from Planning Center is recorded')
+	check(state.title === 'Planned Sermon' && state.speaker === 'Planned Speaker' && state.scripture === 'John 3:16', 'the sermon details came from Planning Center')
+	screenshot('planning-center')
+	send({ cmd: 'record_stop' })
+	await until((s) => !s.recording, 5, 'that recording stops')
+	await sleep(3000)
+	check(!state.recording, 'it is not recorded a second time')
+	check(readdirSync(movies).some((name) => name.includes('Planned Sermon - Planned Speaker - John 3.16')), 'the file is named from Planning Center')
 
 	for (const tab of ['library', 'schedule']) {
 		app.kill('SIGKILL')

@@ -58,6 +58,10 @@ struct ScheduleView: View {
                 Text(occurrence.start.formatted(.dateTime.weekday(.wide).month().day())).font(.headline).strikethrough(occurrence.isSkipped)
                 Text("\(occurrence.name), \(occurrence.start.formatted(date: .omitted, time: .shortened)) to \(occurrence.end.formatted(date: .omitted, time: .shortened))")
                     .foregroundStyle(.secondary).strikethrough(occurrence.isSkipped)
+                if let details = occurrence.planned?.details, !details.title.isEmpty {
+                    Text([details.title, details.speaker].filter { !$0.isEmpty }.joined(separator: "  ·  ")).font(.callout)
+                }
+                if occurrence.isPlanned { Label("From Planning Center", systemImage: "calendar").font(.caption).foregroundStyle(.secondary) }
             }
             Spacer()
             if occurrence.isSpecial {

@@ -2,6 +2,22 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
+## v1.4.0: Service times and sermon titles from Planning Center
+
+**New**
+- Connect to Planning Center Services in the new Planning Center tab in Settings. SermonRecord only reads your plans and never changes them.
+- Record at the service times in your plans, starting a few minutes early and stopping a few minutes late. Your weekly services are still used when there is no matching plan, and changes you make by hand always win.
+- The sermon title, speaker and scripture are filled in from the plan. Anything you type yourself is kept.
+- Title added after the service? In Recordings, choose More > Title and Speaker, then Use Planning Center.
+- A warning appears if Planning Center can't be read for a while. The last known times are still recorded.
+
+**Good to know**
+- You need a Personal Access Token from Planning Center. It gives the same access as signing in, so create it with an account that can only view plans. It is kept in the Mac's keychain.
+- After you update the app, macOS may ask for permission to use the token. Choose Always Allow. Until then, the last known times are used.
+- Changes to the times in Planning Center are not picked up while a recording is running. To make it stop later, choose Change in the Schedule tab.
+- The troubleshooting log now also includes the services, sermon titles and speakers from your plans. It never includes the token.
+- Not yet tested with a real Planning Center account. Check the Schedule tab before you rely on it for a service.
+
 ## v1.3.0: Choose your sound device
 
 **New**

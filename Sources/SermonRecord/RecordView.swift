@@ -38,8 +38,16 @@ struct RecordView: View {
                 TextField("Scripture", text: $model.draft.scripture).frame(maxWidth: 180)
             }
             .textFieldStyle(.roundedBorder).controlSize(.large)
+            if isFilledIn {
+                Text("Filled in from Planning Center. You can type over it.").font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding()
+    }
+
+    private var isFilledIn: Bool {
+        [\SermonDetails.title, \.speaker, \.scripture].contains { !model.filled[keyPath: $0].isEmpty && model.filled[keyPath: $0] == model.draft[keyPath: $0] }
     }
 
     private var placeholder: some View {

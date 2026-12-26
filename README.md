@@ -25,6 +25,22 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 
 The Mac must be switched on, logged in and running the app. SermonRecord keeps it from going to sleep by itself, but a laptop with its lid closed still sleeps.
 
+## Planning Center
+
+SermonRecord can read [Planning Center Services](https://www.planningcenter.com/services) to record at the planned service times and to fill in the sermon title, speaker and scripture. It never changes anything in Planning Center.
+
+1. In **Settings > Planning Center**, open the link and create a Personal Access Token. The token gives the same access as signing in, so use an account that can only view plans.
+2. Copy the **Client ID** and **Secret** into SermonRecord and choose **Connect**. They are kept in the Mac's keychain. macOS may ask for permission to use them after an update: choose **Always Allow**.
+3. Choose your service types, and how many minutes early to start and late to stop.
+4. Choose where your church writes the sermon title: the title of the plan, or an item in the order of service such as "Sermon: The Title". The speaker is whoever is scheduled in a team position such as **Speaker**.
+
+Good to know:
+
+- Keep your weekly services in the **Schedule** tab. They are used when Planning Center has no matching service. Special services and dates changed by hand win over Planning Center.
+- Plans are read every 15 minutes, and every 5 minutes around a service. Without internet, the last known times are used.
+- Changed times are not picked up during a recording. Use **Change** in the **Schedule** tab to make a recording stop later.
+- If the title was added after the service, open **More > Title and Speaker** in the **Recordings** tab and choose **Use Planning Center**.
+
 ## Each week
 
 - **Record** tab: type the title and speaker. Recording starts and stops by itself, or use the big button.
@@ -37,7 +53,7 @@ In **Settings > Video**, choose **Add Another Source**, up to four in total. Pic
 
 ## If something goes wrong
 
-If a recording is interrupted, SermonRecord saves what it has and carries on in a new file. Choose **Help > Save Troubleshooting Log** to save one text file to send for support. It has no video, sound or passcode, but it does include sermon titles, file names and source names.
+If a recording is interrupted, SermonRecord saves what it has and carries on in a new file. Choose **Help > Save Troubleshooting Log** to save one text file to send for support. It has no video, sound, passcode or Planning Center token, but it does include service names, sermon titles, speaker names, file names and source names.
 
 ## Files
 
@@ -67,7 +83,7 @@ To release, publish a GitHub release on `main`, using the version at the top of 
 
 | Folder | Purpose |
 | --- | --- |
-| `Sources/SermonCore` | Schedule, naming, backup, warnings, remote protocol |
+| `Sources/SermonCore` | Schedule, naming, backup, warnings, remote protocol, reading Planning Center |
 | `Sources/CaptureBridge` | Blackmagic and NDI input |
 | `Sources/SermonMedia` | Recording, trimming, Companion server |
 | `Sources/SermonRecord` | The app's screens |

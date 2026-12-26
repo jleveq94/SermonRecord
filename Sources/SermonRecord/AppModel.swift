@@ -63,6 +63,9 @@ final class AppModel {
     private(set) var remoteStatus = ""
     /// Title, speaker and scripture for the current or next recording.
     var draft = SermonDetails()
+    /// The parts of the draft that came from Planning Center.
+    private(set) var filled = SermonDetails()
+    let planningCenter = PlanningCenterSync()
     var errorMessage: String?
 
     var isRecording: Bool { current != nil }
@@ -154,6 +157,10 @@ final class AppModel {
         if (settings.remoteEnabled, settings.remotePort, settings.remotePasscode) != (old.remoteEnabled, old.remotePort, old.remotePasscode) {
             applyRemoteSettings()
         }
+        if settings.planningCenter != old.planningCenter {
+            schedule.recordsPlanned = settings.planningCenter.recordsPlannedTimes
+            planningCenter.refresh(after: 2) // waits for someone who is still typing
+        }
     }
 
     private func tick() {
@@ -174,6 +181,8 @@ final class AppModel {
         if tickCount % 20 == 1 { measureDisk() }
         checkHealth(host)
         runSchedule(host)
+        updateFromPlanningCenter()
+        fillDraft()
         if let free = freeBytes, free < Health.criticalFreeBytes, isRecording, !isFinishing {
             // Stop while there is still room to close the file properly.
             stopRecording()
@@ -182,6 +191,60 @@ final class AppModel {
         backUpIfNeeded(host)
         publishRemoteState()
         logStatus(host)
+    }
+
+    // MARK: Planning Center
+
+    func connectPlanningCenter(clientID: String, secret: String) async throws {
+        let types = try await planningCenter.connect(clientID: clientID, secret: secret)
+        log.write("planning center", "Connected, \(types.count) service types")
+        var options = settings.planningCenter
+        options.isConnected = true
+        options.serviceTypes = types.count == 1 ? types : options.serviceTypes.filter { types.contains($0) }
+        settings.planningCenter = options
+    }
+
+    func disconnectPlanningCenter() {
+        planningCenter.disconnect()
+        settings.planningCenter.isConnected = false
+        schedule.updatePlanned(.init(services: []), now: Date(), isRecording: false)
+        log.write("planning center", "Disconnected")
+    }
+
+    private func updateFromPlanningCenter() {
+        let options = settings.planningCenter
+        guard options.isConnected else { return }
+        let isNear = isRecording || nextOccurrence.map { $0.start.timeIntervalSince(now) < 2 * 3600 } ?? false
+        planningCenter.tick(options, isServiceNear: isNear, log: log) { [self] fetch in
+            // Settings that changed in the meantime are about to be used for another try.
+            guard settings.planningCenter == options else { return }
+            let old = schedule.planned
+            schedule.updatePlanned(fetch, now: Date(), isRecording: isRecording)
+            if schedule.planned != old { log.write("planning center", "Schedule updated, \(schedule.planned.count) service times") }
+        }
+    }
+
+    /// Fills in the title, speaker and scripture of the current recording, or of a service in the next hours.
+    private func fillDraft() {
+        guard settings.planningCenter.isConnected, settings.planningCenter.fillsDetails, !isFinishing else { return }
+        let target: Occurrence?
+        if isRecording {
+            guard let active = activeOccurrence else { return }
+            target = schedule.occurrences(from: active.start.addingTimeInterval(-86_400), to: active.end.addingTimeInterval(86_400), calendar: calendar)
+                .first { $0.id == active.id } ?? active
+        } else {
+            target = schedule.occurrences(from: now, to: now.addingTimeInterval(12 * 3600), calendar: calendar).first { !$0.isHandled(in: handled) }
+        }
+        var newDraft = draft, newFilled = filled
+        newDraft.fill(from: target?.planned?.details ?? SermonDetails(), filled: &newFilled)
+        if newDraft != draft { draft = newDraft }
+        if newFilled != filled { filled = newFilled }
+    }
+
+    /// What Planning Center says now about a finished recording.
+    func plannedDetails(of recording: Recording) async throws -> SermonDetails {
+        guard let plan = recording.plan else { return SermonDetails() }
+        return try await planningCenter.details(of: plan, settings.planningCenter)
     }
 
     // MARK: Video sources
@@ -324,7 +387,7 @@ final class AppModel {
 
     var nextOccurrence: Occurrence? {
         schedule.occurrences(from: now, to: now.addingTimeInterval(60 * 86_400), calendar: calendar, includeSkipped: true)
-            .first { $0.start > now && !handled.contains($0.id) }
+            .first { $0.start > now && !$0.isHandled(in: handled) }
     }
 
     var recordingEnd: Date? { activeOccurrence.map { Scheduler.currentEnd(of: $0, schedule: schedule, calendar: calendar) } }
@@ -348,6 +411,7 @@ final class AppModel {
         case .adopt(let occurrence):
             activeOccurrence = occurrence
             current?.serviceName = occurrence.name
+            current?.plan = occurrence.planned?.plan
         case .stop: stopRecording()
         case .start(let occurrence):
             guard host >= nextStartAttempt else { return }
@@ -375,6 +439,7 @@ final class AppModel {
         }
         let start = Date()
         var recording = Recording(startedAt: start, serviceName: occurrence?.name ?? "", details: draft, folderPath: folder.path, baseName: "")
+        recording.plan = occurrence?.planned?.plan
         recording.baseName = freeName(for: recording)
         let mode = Recorder.Mode(rawValue: min(recentFailures.count, 2)) ?? .h264
         let recorder = Recorder(url: recording.url(.full), quality: settings.quality, resolution: settings.resolution, mode: mode)
@@ -415,10 +480,11 @@ final class AppModel {
                 update(recording.id) {
                     $0.duration = measured ?? stats.duration
                     $0.serviceName = self.current?.serviceName ?? $0.serviceName
+                    $0.plan = self.current?.plan ?? $0.plan
                     $0.isUnfinished = false
                 }
                 do { try rename(recording.id, details: draft) } catch { errorMessage = error.localizedDescription }
-                if !continuesAfterFinish { draft = SermonDetails() }
+                if !continuesAfterFinish { (draft, filled) = (SermonDetails(), SermonDetails()) }
             } else {
                 recordings.removeAll { $0.id == recording.id }
                 if stats.error == nil { errorMessage = "Nothing was recorded because no video arrived." }
@@ -429,6 +495,7 @@ final class AppModel {
             activeOccurrence = nil
             isFinishing = false
             nextBackupAttempt = 0
+            planningCenter.refresh() // for changes to the times that waited for the recording to end
             if continuesAfterFinish { continueRecording(occurrence) }
         }
     }
@@ -664,6 +731,10 @@ final class AppModel {
         var found = Health.evaluate(input)
         if let recordingProblem { found.insert(recordingProblem, at: 0) }
         if let backupMessage { found.append(HealthIssue(id: "backup", severity: .warning, title: "Backup is waiting", advice: backupMessage)) }
+        if settings.planningCenter.isConnected, let problem = planningCenter.warning(host) {
+            found.append(HealthIssue(id: "planning-center", severity: .warning, title: "Planning Center isn't updating",
+                                     advice: problem + " Services that are already in the schedule are still recorded."))
+        }
         if found != issues {
             let old = Set(issues.map(\.title)), new = Set(found.map(\.title))
             for issue in found where !old.contains(issue.title) { log.write("warning", "\(issue.title): \(issue.advice)") }
@@ -818,7 +889,7 @@ final class AppModel {
     func saveLog() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "SermonRecord Log \(Date().formatted(.iso8601.year().month().day())).txt"
-        panel.message = "The log has no video, sound or passcode. It does include sermon titles, file names and the names of your video sources and sound devices."
+        panel.message = "The log has no video, sound, passcode or Planning Center token. It does include service names, sermon titles, speaker names, file names and the names of your video sources and sound devices."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try writeReport(to: url) } catch { errorMessage = "The log couldn't be saved: \(error.localizedDescription)" }
     }
