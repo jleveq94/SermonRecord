@@ -89,6 +89,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Check release notes
+        run: scripts/release-notes-test.sh
       - name: Test and package
         working-directory: companion-module
         run: npm ci && npm test && npm run package
@@ -110,6 +112,9 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          path: source
       - uses: actions/download-artifact@v5
         with:
           name: SermonRecord
@@ -117,6 +122,7 @@ jobs:
         with:
           name: companion-module-sermonrecord
       - run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "SermonRecord $TAG" --notes ""
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes ""
           mv README.txt SermonRecord-Companion-Module-README.txt
           gh release upload "$TAG" SermonRecord-Companion-Module-README.txt build/SermonRecord.dmg SermonRecord.zip *.tgz --clobber
+          source/scripts/publish-notes.sh "$TAG"
