@@ -3,7 +3,7 @@
 ## Set up
 
 1. In SermonRecord, open **Settings > Companion** and turn on **Allow control from Bitfocus Companion**. Setting a passcode is recommended.
-2. On GitHub, open **Actions**, choose the latest **Build**, download **companion-module-sermonrecord** and unzip it to get a `.tgz` file.
+2. On GitHub, open the latest [release](https://github.com/jleveq94/SermonRecord/releases) and download the `sermonrecord` `.tgz` file.
 3. In Companion 4, open **Modules**, choose **Import module package** and select the `.tgz` file.
 4. Add a **SermonRecord** connection with the Mac's address, port and passcode.
 

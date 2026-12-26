@@ -4,7 +4,7 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 
 ## Install
 
-1. On GitHub, open **Actions**, choose the latest **Build**, and download **SermonRecord** under Artifacts. Unzip it (twice, if it contains another zip) and move **SermonRecord** to Applications.
+1. On GitHub, open the latest [release](https://github.com/jleveq94/SermonRecord/releases) and download **SermonRecord.zip**. Unzip it and move **SermonRecord** to Applications.
 2. Open it. The app isn't notarized by Apple yet, so macOS blocks it the first time. Go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 3. Install the software for your video source:
    - Blackmagic: [Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback)
