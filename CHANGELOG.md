@@ -17,7 +17,7 @@ Newest first. Each heading is a version and its title. The release build copies 
 
 ## v1.2.2: Release notes on every version
 
-This only set up release notes like these. The app is the same as v1.2.1, and there is no installer for this version. Use v1.3.0 instead.
+This only set up release notes like these. The app is the same as v1.2.1.
 
 ## v1.2.1: Picture in picture and a troubleshooting log
 
