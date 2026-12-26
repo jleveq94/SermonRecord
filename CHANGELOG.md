@@ -14,6 +14,7 @@ Newest first. Each heading is a version and its title. The release build copies 
 **Good to know**
 - You need a Personal Access Token from Planning Center. It gives the same access as signing in, so create it with an account that can only view plans. It is kept in the Mac's keychain.
 - After you update the app, macOS may ask for permission to use the token. Choose Always Allow. Until then, the last known times are used.
+- When one service closely follows another, the extra minutes are shortened so that they don't overlap.
 - Changes to the times in Planning Center are not picked up while a recording is running. To make it stop later, choose Change in the Schedule tab.
 - The troubleshooting log now also includes the services, sermon titles and speakers from your plans. It never includes the token.
 - Not yet tested with a real Planning Center account. Check the Schedule tab before you rely on it for a service.

@@ -98,6 +98,10 @@ public struct PlanningCenterClient: Sendable {
         /// Plans whose sermon details weren't looked up, because they are too far ahead or it failed.
         public var plansWithoutDetails: Set<String> = []
         public var detailsError: Error?
+
+        public init(services: [PlannedService], plansWithoutDetails: Set<String> = [], detailsError: Error? = nil) {
+            self.services = services; self.plansWithoutDetails = plansWithoutDetails; self.detailsError = detailsError
+        }
     }
 
     static let base = URL(string: "https://api.planningcenteronline.com/services/v2/")!
