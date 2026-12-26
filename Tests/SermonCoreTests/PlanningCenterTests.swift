@@ -46,6 +46,19 @@ final class PlanningCenterTests: XCTestCase {
         XCTAssertEqual(day(s)[0].planned?.details.title, "Hope", "it still gets the sermon title")
     }
 
+    func testShortServicesDontCancelLongOnes() {
+        let prayer = SpecialService(name: "Prayer", day: Day(2026, 12, 27), start: TimeOfDay(8, 30), end: TimeOfDay(9))
+        let s = Schedule(specials: [prayer], planned: [plan("1", at(8, 40), at(10, 30))])
+        XCTAssertEqual(day(s).map(\.name), ["Prayer", "Plan 1"])
+        guard case .start(let o) = decide(at(9), s, handled: [day(s)[0].id]) else { return XCTFail("the plan must still record after the prayer") }
+        XCTAssertEqual(o.name, "Plan 1")
+        // One weekly service around two planned ones gives way to both, but not to the first alone.
+        let morning = WeeklyService(name: "Morning", weekday: 1, start: TimeOfDay(9), end: TimeOfDay(12))
+        let first = plan("1", at(9), at(10, 15)), second = plan("2", at(10, 45), at(12))
+        XCTAssertEqual(day(Schedule(weekly: [morning], planned: [first, second])).map(\.name), ["Plan 1", "Plan 2"])
+        XCTAssertEqual(day(Schedule(weekly: [morning], planned: [first])).count, 2)
+    }
+
     func testSkippingAndChangingAPlannedService() {
         var s = Schedule(weekly: [weekly], planned: [plan("1", at(9), at(10, 30))])
         s.setChange(.skipped, for: day(s)[0])

@@ -147,10 +147,11 @@ try {
 	await sleep(2000)
 	check(JSON.parse(readFileSync(join(data, 'library.json')))[0].duration > 2, 'the recording without the sound device was saved')
 
-	// Planning Center: a service that began a minute ago is recorded in place of the weekly one, with its sermon details.
+	// Planning Center: a service that began a minute ago is recorded, with its sermon details.
 	app.kill('SIGKILL')
 	await sleep(1000)
 	state = null
+	writeFileSync(join(data, 'schedule.json'), JSON.stringify({ weekly: [weekly], changes: [], specials: [] }))
 	const reply = (name, body) => writeFileSync(join(planning, name + '.json'), JSON.stringify(body))
 	const planStart = new Date(Date.now() - 60_000)
 	const planTime = { type: 'PlanTime', id: '11', attributes: { time_type: 'service', starts_at: planStart.toISOString(), ends_at: new Date(planStart.getTime() + 3_600_000).toISOString() } }
@@ -187,6 +188,7 @@ try {
 } catch (error) {
 	screenshot('failure')
 	console.log(`error: ${error.message}`)
+	try { console.log(readFileSync(join(data, 'log.txt'), 'utf8').split('\n').slice(-25).join('\n')) } catch {}
 	process.exitCode = 1
 } finally {
 	app?.kill('SIGKILL')

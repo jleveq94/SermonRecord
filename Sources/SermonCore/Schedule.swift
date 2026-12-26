@@ -170,20 +170,23 @@ public struct Schedule: Codable, Equatable, Sendable {
 
     private func combine(_ result: inout [Occurrence], with plans: [Occurrence]) {
         guard !plans.isEmpty else { return }
-        var kept = plans
+        // A service gives way only when at least half of it is covered, so that a short one can't cancel a long one.
+        func isCovered(_ o: Occurrence, by others: [Occurrence]) -> Bool {
+            others.reduce(0) { $0 + max(0, o.overlap($1.start, $1.end)) } >= o.end.timeIntervalSince(o.start) / 2
+        }
+        var kept: [Occurrence] = []
         if recordsPlanned {
             let byHand = result.filter { $0.isSpecial || $0.isChanged }
-            kept.removeAll { plan in byHand.contains { $0.matches(plan.start, plan.end) } }
-            for i in kept.indices {
-                let replaced = result.filter { !$0.isSpecial && !$0.isChanged && $0.matches(kept[i].start, kept[i].end) }
-                kept[i].replaces = Set(replaced.map(\.id))
-            }
-            let replaced = kept.reduce(into: Set<String>()) { $0.formUnion($1.replaces) }
-            result.removeAll { replaced.contains($0.id) }
-        } else { kept = [] }
+            kept = plans.filter { !isCovered($0, by: byHand) }
+            let replaced = result.filter { !$0.isSpecial && !$0.isChanged && isCovered($0, by: kept) }
+            let ids = Set(replaced.map(\.id))
+            result.removeAll { ids.contains($0.id) }
+            for i in kept.indices { kept[i].replaces = Set(replaced.filter { kept[i].matches($0.start, $0.end) }.map(\.id)) }
+        }
+        let keptIDs = Set(kept.map(\.id))
         for i in result.indices {
             let matching = plans.filter { result[i].matches($0.start, $0.end) }
-            result[i].replaces = Set(matching.map(\.id))
+            result[i].replaces = Set(matching.map(\.id)).subtracting(keptIDs)
             result[i].planned = matching.max { result[i].overlap($0.start, $0.end) < result[i].overlap($1.start, $1.end) }?.planned
         }
         result += kept
