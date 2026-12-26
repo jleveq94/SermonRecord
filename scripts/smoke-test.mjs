@@ -43,7 +43,6 @@ const screenshot = (name) => {
 }
 
 let state = null
-let states = 0
 let socket
 const connect = async () => {
 	for (let i = 0; i < 40; i++) {
@@ -57,7 +56,7 @@ const connect = async () => {
 	socket.on('data', (chunk) => {
 		for (const line of reader.push(chunk)) {
 			const message = JSON.parse(line)
-			if (message.type === 'state') { state = message; states++ } else if (message.type === 'error') console.log('app says:', message.message)
+			if (message.type === 'state') state = message else if (message.type === 'error') console.log('app says:', message.message)
 		}
 	})
 	send({ cmd: 'hello', passcode: 'abc' })
@@ -98,9 +97,9 @@ try {
 	await until((s) => !s.recording, 5, 'Companion can stop recording')
 	send({ cmd: 'skip_next_toggle' })
 	await until((s) => s.nextSkipped && s.nextName === 'Sunday Service', 5, 'Companion can skip the next service')
-	const before = states
-	await sleep(3000)
-	check(states > before, 'status updates keep coming')
+	// The app only sends its state when something changes, so make a change and wait for it.
+	send({ cmd: 'restore_next' })
+	await until((s) => !s.nextSkipped, 5, 'Companion can restore the next service')
 
 	for (const tab of ['library', 'schedule']) {
 		app.kill('SIGKILL')
