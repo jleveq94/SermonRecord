@@ -38,17 +38,22 @@ final class DiagnosticTests: XCTestCase {
 
     /// Frame times that a busy Mac or an unsteady network could produce.
     func patterns() -> [(String, [Double])] {
-        var g = SystemRandomNumberGenerator()
-        let n = 900
-        let even = (0..<n).map { Double($0) / 30 }
-        return [
-            ("even", even),
-            ("jitter", even.map { $0 + Double.random(in: 0...0.03, using: &g) }),
-            ("pairs1.2ms", even.map { ($0 * 30).truncatingRemainder(dividingBy: 2) < 0.5 ? $0 + 1.0 / 30 - 0.0012 : $0 }),
-            ("bursts", (0..<n).map { Double($0 / 10) / 3 + Double($0 % 10) * 0.0012 }),
-            ("bursts3ms", (0..<n).map { Double($0 / 10) / 3 + Double($0 % 10) * 0.003 }),
-            ("gaps", even.map { $0 + ($0 > 10 ? 4 : 0) + ($0 > 20 ? 0.9 : 0) }),
-        ]
+        var even: [Double] = [], jitter: [Double] = [], pairs: [Double] = [], bursts: [Double] = [], bursts3: [Double] = [], gaps: [Double] = []
+        for i in 0..<900 {
+            let t: Double = Double(i) / 30
+            let group: Double = Double(i / 10) / 3
+            let step: Double = Double(i % 10)
+            even.append(t)
+            jitter.append(t + Double.random(in: 0...0.03))
+            pairs.append(i % 2 == 0 ? t + 0.0321 : t)
+            bursts.append(group + step * 0.0012)
+            bursts3.append(group + step * 0.003)
+            var g: Double = t
+            if t > 10 { g += 4 }
+            if t > 20 { g += 0.9 }
+            gaps.append(g)
+        }
+        return [("even", even), ("jitter", jitter), ("pairs1.2ms", pairs), ("bursts1.2ms", bursts), ("bursts3ms", bursts3), ("gaps", gaps)]
     }
 
     func stress(_ name: String, _ w: Int, _ h: Int, _ times: [Double]) async throws {
@@ -69,6 +74,8 @@ final class DiagnosticTests: XCTestCase {
         }
         let e = r.stats.error, at = r.stats.duration
         _ = await r.finish()
-        note("\(name): \(e.map { "FAILED at \(at) \($0)" } ?? "ok") dropped \(r.stats.droppedFrames) final \(r.stats.error == nil ? "ok" : r.stats.error!)")
+        let during: String = e == nil ? "ok" : "FAILED at \(at) \(e!)"
+        let final: String = r.stats.error ?? "ok"
+        note("\(name): \(during) dropped \(r.stats.droppedFrames) final \(final)")
     }
 }
