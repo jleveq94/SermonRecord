@@ -11,8 +11,13 @@ jobs:
   app:
     runs-on: macos-15
     timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
+      - name: Check version tags
+        run: scripts/version-test.sh
       - name: Test
         run: |
           set -o pipefail
@@ -37,14 +42,22 @@ jobs:
           grep -h '^ok:.*seconds long' smoke.log | sed 's/^/::notice::/'
       - name: Zip
         run: ditto -c -k --keepParent build/SermonRecord.app SermonRecord.zip
+      - name: Disk image
+        run: |
+          set -o pipefail
+          python3 -m venv "$RUNNER_TEMP/dmg" && "$RUNNER_TEMP/dmg/bin/pip" install -q dmgbuild==1.6.5
+          PATH="$RUNNER_TEMP/dmg/bin:$PATH" scripts/build-dmg.sh 2>&1 | tee dmg.log
+          echo "::notice::$(tail -1 dmg.log)"
       - uses: actions/upload-artifact@v4
         with:
           name: SermonRecord
-          path: SermonRecord.zip
+          path: |
+            SermonRecord.zip
+            build/SermonRecord.dmg
       - name: Show errors on the commit
         if: failure()
         run: |
-          grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log smoke.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
+          grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log smoke.log dmg.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
   ndi:
     runs-on: macos-15
     timeout-minutes: 15
@@ -94,4 +107,4 @@ jobs:
           name: companion-module-sermonrecord
       - run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "SermonRecord $TAG" --notes ""
-          gh release upload "$TAG" SermonRecord.zip *.tgz --clobber
+          gh release upload "$TAG" build/SermonRecord.dmg SermonRecord.zip *.tgz --clobber

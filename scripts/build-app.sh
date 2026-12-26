@@ -1,9 +1,11 @@
 #!/bin/bash
 # Builds build/SermonRecord.app for both Apple Silicon and Intel. Needs Xcode 15.3 or later.
+# RELEASE_TAG (such as v1.2.0) sets the app's version. Without it, the version is 0.0.0, a development build.
 # Set SIGN_IDENTITY to a "Developer ID Application" certificate to sign it for other Macs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+version=$(scripts/version.sh "${RELEASE_TAG:-}")
 app=build/SermonRecord.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -17,6 +19,8 @@ done
 lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/SermonRecord"
 
 cp Resources/Info.plist "$app/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "${BUILD_NUMBER:-1}" "$app/Contents/Info.plist"
 cp THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
 iconset=$(mktemp -d)/AppIcon.iconset
 mkdir -p "$iconset"
@@ -34,4 +38,4 @@ else
 fi
 codesign --verify --strict "$app"
 lipo -info "$app/Contents/MacOS/SermonRecord"
-echo "Built $app"
+echo "Built $app, version $version"

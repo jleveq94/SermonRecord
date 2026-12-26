@@ -4,7 +4,7 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 
 ## Install
 
-1. On GitHub, open the latest [release](https://github.com/jleveq94/SermonRecord/releases) and download **SermonRecord.zip**. Unzip it and move **SermonRecord** to Applications.
+1. On GitHub, open the latest [release](https://github.com/jleveq94/SermonRecord/releases) and download **SermonRecord.dmg**. Open it and drag **SermonRecord** onto **Applications**.
 2. Open it. The app isn't notarized by Apple yet, so macOS blocks it the first time. Go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 3. Install the software for your video source:
    - Blackmagic: [Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback)
@@ -46,7 +46,9 @@ See [docs/COMPANION.md](docs/COMPANION.md).
 
 ## For developers
 
-Open `Package.swift` in Xcode, or run `swift test`. `scripts/build-app.sh` builds the universal app. Set `SIGN_IDENTITY` to a Developer ID certificate to sign it; it must then also be notarized.
+Open `Package.swift` in Xcode, or run `swift test`. `scripts/build-app.sh` builds the universal app. Set `SIGN_IDENTITY` to a Developer ID certificate to sign it; it must then also be notarized. `scripts/build-dmg.sh` packs it into a disk image and needs `pip install dmgbuild`.
+
+To release, publish a GitHub release on `main` with a new tag such as `v1.2.0`. The build gives the app that version and attaches the files.
 
 | Folder | Purpose |
 | --- | --- |
