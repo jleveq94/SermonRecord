@@ -614,7 +614,10 @@ final class AppModel {
             guard settings.sources.indices.contains(number - 1) else { throw MessageError("There is no source \(number)") }
             return settings.sources[number - 1].id
         }
-        log.write("companion", "\(command)")
+        switch command {
+        case .hello, .ping: break // hello carries the passcode
+        default: log.write("companion", "\(command)")
+        }
         switch command {
         case .startRecording: if !isRecording { try startRecording() }
         case .stopRecording: stopRecording()
