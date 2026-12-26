@@ -24,3 +24,17 @@ void sr_copy_rows(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t sr
     }
     for (size_t y = 0; y < height; y++) memcpy(dst + y * dst_stride, src + y * src_stride, row_length);
 }
+
+void sr_fill_uyvy(uint8_t *dst, size_t dst_stride, size_t x, size_t y, size_t width, size_t height, uint8_t luma) {
+    if (!width || !height) return;
+    uint8_t *first = dst + y * dst_stride + x * 2;
+    for (size_t i = 0; i < width; i++) {
+        first[i * 2] = 128;
+        first[i * 2 + 1] = luma;
+    }
+    for (size_t row = 1; row < height; row++) memcpy(first + row * dst_stride, first, width * 2);
+}
+
+void sr_place_uyvy(uint8_t *dst, size_t dst_stride, size_t x, size_t y, const uint8_t *src, size_t src_stride, size_t width, size_t height) {
+    sr_copy_rows(dst + y * dst_stride + x * 2, dst_stride, src, src_stride, width * 2, height);
+}

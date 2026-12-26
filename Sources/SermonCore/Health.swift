@@ -21,6 +21,10 @@ public struct HealthInput: Sendable {
     public var sourceChosen = true
     public var sourceError: String?
     public var secondsWithoutVideo = 0.0
+    /// The main source's name, given only when there are several.
+    public var sourceName: String?
+    /// Other sources in use, such as the small picture or the sound, that aren't working.
+    public var otherSourcesDown: [String] = []
     public var secondsOfSilence = 0.0
     public var freeBytes: Int64?
     public var bytesPerHour: Int64 = 0
@@ -46,6 +50,11 @@ public enum Health {
         } else if i.secondsWithoutVideo > 3 {
             issues.append(.init(id: "video", severity: matters ? .critical : .warning, title: "No video signal",
                                 advice: "Check that the camera or switcher is on and its cable is plugged in."))
+        }
+        if let name = i.sourceName, !issues.isEmpty { issues[0].title += ": \(name)" }
+        for name in i.otherSourcesDown {
+            issues.append(.init(id: "source-" + name, severity: matters ? .critical : .warning, title: "No signal: \(name)",
+                                advice: "Check that it is on and connected. The recording continues without it."))
         }
         if i.isRecording, issues.isEmpty, i.secondsOfSilence > silenceSeconds {
             issues.append(.init(id: "audio", severity: .critical, title: "No sound",

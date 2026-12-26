@@ -11,6 +11,13 @@ public enum RemoteCommand: Equatable, Sendable {
     case toggleSkipNext
     /// Only the fields that were sent are changed.
     case setDetails(title: String?, speaker: String?, scripture: String?)
+    case setLayout(LayoutMode)
+    case swapSources
+    /// Sources are numbered from 1, in the order shown in Settings.
+    case setMainSource(Int)
+    case setInsetSource(Int)
+    case setCorner(InsetCorner)
+    case setInsetSize(InsetSize)
     case ping
 
     public struct ParseError: LocalizedError, Equatable {
@@ -20,14 +27,29 @@ public enum RemoteCommand: Equatable, Sendable {
 
     private struct Wire: Decodable {
         var cmd: String
-        var passcode, title, speaker, scripture: String?
+        var passcode, title, speaker, scripture, value: String?
+        var source: Int?
     }
 
     public static func parse(_ line: Data) throws -> RemoteCommand {
         guard let wire = try? JSONDecoder().decode(Wire.self, from: line) else {
             throw ParseError(message: "Not a valid command")
         }
+        func value<T: RawRepresentable>(_ type: T.Type) throws -> T where T.RawValue == String {
+            guard let result = wire.value.flatMap(T.init(rawValue:)) else { throw ParseError(message: "\(wire.cmd) needs a valid value") }
+            return result
+        }
+        func source() throws -> Int {
+            guard let number = wire.source else { throw ParseError(message: "\(wire.cmd) needs a source number") }
+            return number
+        }
         switch wire.cmd {
+        case "layout": return .setLayout(try value(LayoutMode.self))
+        case "swap_sources": return .swapSources
+        case "main_source": return .setMainSource(try source())
+        case "inset_source": return .setInsetSource(try source())
+        case "inset_corner": return .setCorner(try value(InsetCorner.self))
+        case "inset_size": return .setInsetSize(try value(InsetSize.self))
         case "hello": return .hello(passcode: wire.passcode ?? "")
         case "record_start": return .startRecording
         case "record_stop": return .stopRecording
@@ -67,6 +89,18 @@ public struct RemoteState: Codable, Equatable, Sendable {
     public var title = ""
     public var speaker = ""
     public var scripture = ""
+    public struct Source: Codable, Equatable, Sendable {
+        public var name: String
+        public var ok: Bool
+        public init(name: String, ok: Bool) { self.name = name; self.ok = ok }
+    }
+    public var sources: [Source] = []
+    public var layout = LayoutMode.single
+    /// Numbers from 1, or 0 for none.
+    public var mainSource = 0
+    public var insetSource = 0
+    public var insetCorner = InsetCorner.bottomRight
+    public var insetSize = InsetSize.medium
     public init() {}
 }
 
