@@ -210,11 +210,16 @@ final class PictureInPictureTests: XCTestCase {
         pipeline.setRecorder(recorder)
         let gray = flat(1280, 720, 80), white = flat(3840, 2160, 220)
         let quiet = [Float](repeating: 0.1, count: 3200)
-        for frame in 0..<90 {
-            if frame == 45 { scene.swap(); pipeline.setScene(scene, audioSource: a) }
-            inset.didReceiveVideo(white, time: Double(frame) / 30, frameRate: 30)
-            main.didReceiveVideo(gray, time: Double(frame) / 30, frameRate: 30)
-            main.didReceiveAudio(quiet, frames: 1600, sampleRate: 48_000, time: Double(frame) / 30)
+        // Real time, because a busy Mac can take much longer than a frame per frame.
+        let start = hostSeconds()
+        var swapped: Double?
+        while true {
+            let time = hostSeconds() - start
+            if let swapped, time > swapped + 1.2 { break }
+            if swapped == nil, time > 1.5 { scene.swap(); pipeline.setScene(scene, audioSource: a); swapped = time }
+            inset.didReceiveVideo(white, time: time, frameRate: 30)
+            main.didReceiveVideo(gray, time: time, frameRate: 30)
+            main.didReceiveAudio(quiet, frames: 1600, sampleRate: 48_000, time: time)
             try await Task.sleep(for: .milliseconds(33))
         }
         pipeline.setRecorder(nil)
@@ -230,7 +235,7 @@ final class PictureInPictureTests: XCTestCase {
         XCTAssertEqual(before.width, 1280)
         XCTAssertGreaterThan(brightness(before, 0.1, 0.1), 180, "small picture, top left")
         XCTAssertLessThan(brightness(before, 0.8, 0.8), 110, "main picture")
-        let after = try await generator.image(at: CMTime(seconds: 2.5, preferredTimescale: 600)).image
+        let after = try await generator.image(at: CMTime(seconds: swapped! + 0.6, preferredTimescale: 600)).image
         XCTAssertLessThan(brightness(after, 0.1, 0.1), 110, "small picture after swapping")
         XCTAssertGreaterThan(brightness(after, 0.8, 0.8), 180, "main picture after swapping")
     }

@@ -44,9 +44,14 @@ public final class CapturePipeline: @unchecked Sendable {
         lock.withLock { self.layout = layout; self.audioSource = audioSource }
     }
 
+    /// The current time on the recording's timeline, which follows the source of the sound.
+    public func timelineNow() -> Double {
+        hostSeconds() - (lock.withLock { audioSource.flatMap { inputs[$0] } }?.clockLag ?? 0)
+    }
+
     public func setRecorder(_ recorder: Recorder?) { lock.withLock { self.recorder = recorder } }
 
-    func receiveVideo(_ buffer: CVPixelBuffer, from id: UUID, time: Double, frameRate: Double) {
+    func receiveVideo(_ buffer: CVPixelBuffer, from id: UUID, time: Double, lag: Double, frameRate: Double) {
         let accepted = lock.withLock {
             guard id == layout.main else { return false }
             // Never let work pile up: a skipped frame is far better than running out of memory.
@@ -55,6 +60,10 @@ public final class CapturePipeline: @unchecked Sendable {
             return true
         }
         guard accepted else { return }
+        let master = lock.withLock { audioSource.flatMap { inputs[$0] } }
+        var aligned = time
+        if let master, master.id != id { aligned = SourceClock.align(time, lag: lag, to: master.clockLag) }
+        let frameTime = aligned
         queue.async { [self] in
             let (layout, second, recorder) = lock.withLock { (self.layout, self.layout.visibleInset.flatMap { inputs[$0] }, self.recorder) }
             defer { lock.withLock { waiting -= 1 } }
@@ -65,7 +74,7 @@ public final class CapturePipeline: @unchecked Sendable {
                 }
                 output = combined
             }
-            recorder?.appendVideo(output, time: time, frameRate: frameRate)
+            recorder?.appendVideo(output, time: frameTime, frameRate: frameRate)
             preview.show(output)
         }
     }

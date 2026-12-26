@@ -5,13 +5,28 @@ import Foundation
 public struct SourceClock: Sendable {
     private var offset: Double?
     public var tolerance: Double
+    /// How far this source's times have slowly fallen behind this Mac's clock (or ahead, if negative). No two
+    /// devices run at exactly the same speed, so this grows over a long service.
+    public private(set) var lag = 0.0
+    private var lastNow = 0.0
     public init(tolerance: Double = 1.0) { self.tolerance = tolerance }
-    public mutating func reset() { offset = nil }
+    public mutating func reset() { offset = nil; lag = 0 }
     public mutating func hostTime(source: Double, now: Double) -> Double {
-        if let offset, abs(source + offset - now) <= tolerance { return source + offset }
+        if let offset, abs(source + offset - now) <= tolerance {
+            // Averaged over about 20 seconds, because single frames arrive a little early or late.
+            lag += (now - source - offset - lag) * min(max(now - lastNow, 0) / 20, 1)
+            lastNow = now
+            return source + offset
+        }
         offset = now - source
+        lag = 0
+        lastNow = now
         return now
     }
+
+    /// Moves a time from one source onto the timeline of another. Sound is never adjusted, as that could be heard,
+    /// so pictures from other sources follow the sound.
+    public static func align(_ time: Double, lag: Double, to masterLag: Double) -> Double { time + lag - masterLag }
 }
 
 /// Keeps the audio track continuous. Gaps become silence and overlaps are cut, so sound never drifts from picture.

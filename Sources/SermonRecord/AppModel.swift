@@ -150,7 +150,7 @@ final class AppModel {
         let video = status.lastVideo.map { host - $0 < 3 } ?? false
         if video != hasVideo { hasVideo = video }
         if let recorder {
-            recorder.tick(now: host)
+            recorder.tick(now: pipeline.timelineNow())
             recorderStats = recorder.stats
             if recorderStats.duration > 300 { recentFailures = [] }
             if let error = recorderStats.error, !isFinishing { recordingFailed(error) }

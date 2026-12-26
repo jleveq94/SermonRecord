@@ -60,6 +60,8 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
         }
     }
 
+    var clockLag: Double { lock.withLock { clock.lag } }
+
     /// Reads the status without touching the meters.
     public func peekStatus() -> Status { lock.withLock { status } }
 
@@ -72,16 +74,17 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
 
     public func didReceiveVideo(_ pixelBuffer: CVPixelBuffer, time: Double, frameRate: Double) {
         let now = hostSeconds()
-        let hostTime = lock.withLock {
+        let (hostTime, lag) = lock.withLock {
             status.lastVideo = now
             status.width = CVPixelBufferGetWidth(pixelBuffer)
             status.height = CVPixelBufferGetHeight(pixelBuffer)
             status.frameRate = frameRate
             status.videoFrames += 1
             newest = (pixelBuffer, now)
-            return clock.hostTime(source: time, now: now)
+            let hostTime = clock.hostTime(source: time, now: now)
+            return (hostTime, clock.lag)
         }
-        pipeline?.receiveVideo(pixelBuffer, from: id, time: hostTime, frameRate: frameRate)
+        pipeline?.receiveVideo(pixelBuffer, from: id, time: hostTime, lag: lag, frameRate: frameRate)
         if pipeline?.showsSourcePreviews == true { preview.show(pixelBuffer) }
     }
 
