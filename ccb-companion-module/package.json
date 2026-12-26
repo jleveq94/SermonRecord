@@ -1,0 +1,19 @@
+{
+	"name": "companion-module-church-community-builder",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"main": "src/main.js",
+	"license": "MIT",
+	"scripts": {
+		"test": "node --test test/*.test.js",
+		"package": "rm -f *.tgz && companion-module-build --output Church-Community-Builder-Companion-Module-$npm_package_version"
+	},
+	"dependencies": {
+		"@companion-module/base": "~1.12.1",
+		"fast-xml-parser": "^5.12.2"
+	},
+	"devDependencies": {
+		"@companion-module/tools": "^2.9.1"
+	}
+}

@@ -2,6 +2,19 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
+## v1.4.0: Church Community Builder events in Companion
+
+SermonRecord itself is the same as v1.3.0.
+
+**New**
+- A separate Bitfocus Companion module for Church Community Builder (Pushpay ChMS), attached below. It shows the current and next events, countdowns and attendance on buttons, and you can use them in titles. It can also look up other values, such as an answer from a form.
+- It only reads from Church Community Builder, and it works without SermonRecord.
+
+**Good to know**
+- It needs an API user, which an administrator creates in Church Community Builder. The attached readme explains how.
+- Only approved public events appear.
+- Not yet tested with a real church account or inside Companion.
+
 ## v1.3.0: Choose your sound device
 
 **New**

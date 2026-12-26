@@ -112,6 +112,17 @@ jobs:
           path: |
             companion-module/*.tgz
             companion-module/README.txt
+      - name: Test and package the Church Community Builder module
+        working-directory: ccb-companion-module
+        run: |
+          npm ci && npm test && npm run package
+          MODULE_DIR=pkg npm test # the packaged module too
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-module-ccb
+          path: |
+            ccb-companion-module/*.tgz
+            ccb-companion-module/README.txt
   release:
     # Version tags only: attaches the app and the Companion module to the release.
     if: startsWith(github.ref, 'refs/tags/v')
@@ -133,8 +144,14 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: companion-module-sermonrecord
+      - uses: actions/download-artifact@v5
+        with:
+          name: companion-module-ccb
+          path: ccb
       - run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes ""
           mv README.txt SermonRecord-Companion-Module-README.txt
-          gh release upload "$TAG" SermonRecord-Companion-Module-README.txt build/SermonRecord.dmg SermonRecord.zip *.tgz --clobber
+          mv ccb/README.txt Church-Community-Builder-Companion-Module-README.txt
+          mv ccb/*.tgz .
+          gh release upload "$TAG" SermonRecord-Companion-Module-README.txt Church-Community-Builder-Companion-Module-README.txt build/SermonRecord.dmg SermonRecord.zip *.tgz --clobber
           source/scripts/publish-notes.sh "$TAG"

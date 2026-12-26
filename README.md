@@ -59,6 +59,8 @@ Video is HEVC (H.265), with stereo sound. Approximate size per hour at 30 frames
 
 The disk image has a **Bitfocus Companion** folder with the module and a [readme](companion-module/README.txt) on importing and using it. The control protocol is described in [docs/COMPANION.md](docs/COMPANION.md).
 
+A separate module shows events from Church Community Builder (Pushpay ChMS) in Companion, for buttons and titles. It works without SermonRecord. Download it from the [release](https://github.com/jleveq94/SermonRecord/releases) and see its [readme](ccb-companion-module/README.txt) and [help](ccb-companion-module/companion/HELP.md).
+
 ## For developers
 
 Open `Package.swift` in Xcode, or run `swift test`. `scripts/build-app.sh` builds the universal app. Set `SIGN_IDENTITY` to a Developer ID certificate to sign it; it must then also be notarized. `scripts/build-dmg.sh` packs it into a disk image and needs `pip install dmgbuild`.
@@ -72,4 +74,5 @@ To release, publish a GitHub release on `main`, using the version at the top of 
 | `Sources/SermonMedia` | Recording, trimming, Companion server |
 | `Sources/SermonRecord` | The app's screens |
 | `companion-module` | The Companion module |
+| `ccb-companion-module` | The Companion module for Church Community Builder |
 | `installer` | Contents and layout of the disk image |

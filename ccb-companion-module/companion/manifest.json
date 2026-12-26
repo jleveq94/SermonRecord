@@ -1,0 +1,21 @@
+{
+	"id": "church-community-builder",
+	"name": "church-community-builder",
+	"shortname": "ccb",
+	"description": "Show Church Community Builder (Pushpay ChMS) events and other information in Companion",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/jleveq94/SermonRecord.git",
+	"bugs": "https://github.com/jleveq94/SermonRecord/issues",
+	"maintainers": [{ "name": "SermonRecord", "email": "noreply@example.com" }],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../src/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "Pushpay",
+	"products": ["Church Community Builder", "ChMS"],
+	"keywords": ["church", "calendar", "events", "pushpay", "ccb"]
+}
