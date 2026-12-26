@@ -7,7 +7,7 @@
 	"license": "MIT",
 	"scripts": {
 		"test": "node --test",
-		"package": "companion-module-build"
+		"package": "rm -f *.tgz && companion-module-build --output SermonRecord-Companion-Module-$npm_package_version"
 	},
 	"dependencies": {
 		"@companion-module/base": "~1.12.1"

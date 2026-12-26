@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   app:
+    needs: companion
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -42,12 +43,18 @@ jobs:
           grep -h '^ok:.*seconds long' smoke.log | sed 's/^/::notice::/'
       - name: Zip
         run: ditto -c -k --keepParent build/SermonRecord.app SermonRecord.zip
+      - uses: actions/download-artifact@v5
+        with:
+          name: companion-module-sermonrecord
+          path: companion-module
       - name: Disk image
         run: |
           set -o pipefail
           python3 -m venv "$RUNNER_TEMP/dmg" && "$RUNNER_TEMP/dmg/bin/pip" install -q dmgbuild==1.6.5
           PATH="$RUNNER_TEMP/dmg/bin:$PATH" scripts/build-dmg.sh 2>&1 | tee dmg.log
           echo "::notice::$(tail -1 dmg.log)"
+          scripts/dmg-test.sh 2>&1 | tee dmg-test.log
+          echo "::notice::$(grep '^Helper OK' dmg-test.log)"
       - uses: actions/upload-artifact@v4
         with:
           name: SermonRecord
@@ -57,7 +64,7 @@ jobs:
       - name: Show errors on the commit
         if: failure()
         run: |
-          grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log smoke.log dmg.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
+          grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log smoke.log dmg.log dmg-test.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
   ndi:
     runs-on: macos-15
     timeout-minutes: 15
@@ -86,7 +93,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: companion-module-sermonrecord
-          path: companion-module/*.tgz
+          path: |
+            companion-module/*.tgz
+            companion-module/README.txt
   release:
     # Version tags only: attaches the app and the Companion module to the release.
     if: startsWith(github.ref, 'refs/tags/v')
@@ -107,4 +116,5 @@ jobs:
           name: companion-module-sermonrecord
       - run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "SermonRecord $TAG" --notes ""
-          gh release upload "$TAG" build/SermonRecord.dmg SermonRecord.zip *.tgz --clobber
+          mv README.txt SermonRecord-Companion-Module-README.txt
+          gh release upload "$TAG" SermonRecord-Companion-Module-README.txt build/SermonRecord.dmg SermonRecord.zip *.tgz --clobber

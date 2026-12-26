@@ -5,7 +5,13 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 ## Install
 
 1. On GitHub, open the latest [release](https://github.com/jleveq94/SermonRecord/releases) and download **SermonRecord.dmg**. Open it and drag **SermonRecord** onto **Applications**.
-2. Open it. The app isn't notarized by Apple yet, so macOS blocks it the first time. Go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+2. In the same window, double-click **Allow SermonRecord to Open**. The app isn't notarized by Apple, so macOS blocks it after a download, and this clears that block for SermonRecord only. macOS blocks the helper itself the first time too: go to **System Settings > Privacy & Security**, choose **Open Anyway**, and it does the rest.
+
+   If you'd rather use Terminal, this does the same thing without any prompts:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/SermonRecord.app && open /Applications/SermonRecord.app
+   ```
 3. Install the software for your video source:
    - Blackmagic: [Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback)
    - NDI: [NDI Tools](https://ndi.video/tools/)
@@ -42,7 +48,7 @@ Video is HEVC (H.265), with stereo sound from the first two channels. Approximat
 
 ## Bitfocus Companion
 
-See [docs/COMPANION.md](docs/COMPANION.md).
+The disk image has a **Bitfocus Companion** folder with the module and a [readme](companion-module/README.txt) on importing and using it. The control protocol is described in [docs/COMPANION.md](docs/COMPANION.md).
 
 ## For developers
 
@@ -57,3 +63,4 @@ To release, publish a GitHub release on `main` with a new tag such as `v1.2.0`. 
 | `Sources/SermonMedia` | Recording, trimming, Companion server |
 | `Sources/SermonRecord` | The app's screens |
 | `companion-module` | The Companion module |
+| `installer` | Contents and layout of the disk image |
