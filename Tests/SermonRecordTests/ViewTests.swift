@@ -77,10 +77,15 @@ import XCTest
             let host = NSHostingView(rootView: AnyView(Screen(tab: "record").environment(model)))
             let window = show(host, CGSize(width: 1040, height: 700))
             defer { window.close() }
+            let layer = model.pipeline.preview.layer
             func hasPicture() -> Bool {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-                func find(_ view: NSView) -> Bool { view.layer === model.pipeline.preview.layer || view.subviews.contains(where: find) }
-                return find(host) && model.pipeline.preview.layer.superlayer != nil
+                func find(_ view: NSView) -> Bool {
+                    if view.layer === layer { return true }
+                    for child in view.subviews where find(child) { return true }
+                    return false
+                }
+                return find(host) && layer.superlayer != nil
             }
             XCTAssertTrue(hasPicture())
             for tab in ["library", "schedule"] {
@@ -140,7 +145,7 @@ import XCTest
         return window
     }
 
-    private func withTestData(_ body: (AppModel) throws -> Void) throws {
+    private func withTestData(_ body: @MainActor (AppModel) throws -> Void) throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         // Only the first use of the model reads this.
         if getenv("SERMONRECORD_DATA") == nil { setenv("SERMONRECORD_DATA", folder.path, 1) }
