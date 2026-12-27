@@ -60,7 +60,7 @@ The separate Companion module below isn't needed for this. It shows events on bu
 
 ## Each week
 
-- **Record** tab: type the title and speaker. Recording starts and stops by itself, or use the big button. If the sound is too quiet or too loud, click the number below the sound meters. You can also mute the recording there. A yellow warning appears if the sound stays too loud, too quiet or distorted, or is muted.
+- **Record** tab: type the title and speaker. Recording starts and stops by itself, or use the big button. If the sound is too quiet or too loud, click the number below the sound meters. You can also mute the recording there. A yellow warning appears if the sound stays too loud, too quiet or distorted, or is muted. Warnings lie over the bottom of the picture. Click the arrow on one to make it smaller.
 - **Recordings** tab: choose **Trim**, press **Start Here** and **End Here**, and save. The full recording is always kept, and never changed.
 - **Schedule** tab: skip or change a single date, or add a special service.
 

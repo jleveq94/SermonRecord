@@ -2,10 +2,13 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
-## v1.6.1: A steady picture while you change the sound level
+## v1.6.1: The picture keeps its size
+
+**Improved**
+- Warnings now lie over the bottom of the picture on the Record tab, instead of pushing it smaller. Click the arrow on a warning to fold it down to a small label, and click the label to read it again. The warnings are only on screen and never in the recording.
 
 **Fixed**
-- The picture on the Record tab no longer changes size slightly when you change the sound level or mute the sound. Only what you saw on screen was affected, never the recording.
+- The picture no longer changes size when you change the sound level, mute the sound or choose another layout, or when the sermon details are filled in for you.
 
 ## v1.6.0: Sound controls, headphones, and an Integrations tab
 

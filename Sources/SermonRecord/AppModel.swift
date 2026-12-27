@@ -68,7 +68,8 @@ final class AppModel {
     private(set) var isMuted = false
     /// Why nothing can be heard on the headphones.
     private(set) var headphoneProblem: String?
-    private(set) var issues: [HealthIssue] = []
+    /// Set by `checkHealth`, and by tests.
+    var issues: [HealthIssue] = []
     private(set) var now = Date()
     private(set) var recorderStats = Recorder.Stats()
     private(set) var current: Recording?

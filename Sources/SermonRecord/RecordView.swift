@@ -3,6 +3,7 @@ import SermonCore
 import SermonMedia
 import SwiftUI
 
+/// Messages lie over the picture or in space that is always kept for them, so that the picture never changes size.
 struct RecordView: View {
     @Environment(AppModel.self) private var model
     @State private var isConfirmingStop = false
@@ -11,12 +12,12 @@ struct RecordView: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 14) {
-            ForEach(model.issues) { IssueBanner(issue: $0) }
             HStack(alignment: .top, spacing: 14) {
                 PreviewView(layer: model.pipeline.preview.layer)
                     .overlay { if !model.hasVideo { placeholder } }
                     .overlay(alignment: .topLeading) { if model.hasVideo { badge(model.formatText).padding(10) } }
                     .overlay(alignment: .topTrailing) { if model.isRecording { badge("● REC", .red).padding(10) } }
+                    .overlay(alignment: .bottom) { WarningsOverlay(issues: model.issues).padding(10) }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(spacing: 6) {
                     LevelMeters(left: model.status.left, right: model.status.right)
@@ -42,8 +43,9 @@ struct RecordView: View {
                 recordButton
                 VStack(alignment: .leading, spacing: 4) {
                     Text(headline).font(.title.weight(.semibold)).monospacedDigit()
-                    Text(subline).font(.title3).foregroundStyle(.secondary).monospacedDigit()
+                    Text(subline).font(.title3).foregroundStyle(.secondary).monospacedDigit().minimumScaleFactor(0.7)
                 }
+                .lineLimit(1)
                 Spacer()
                 if !model.isRecording, let next = model.nextOccurrence, !next.isSpecial {
                     Button(next.isSkipped ? "Don't Skip" : "Skip This One") { model.setSkipped(!next.isSkipped, next) }
@@ -56,9 +58,10 @@ struct RecordView: View {
                 TextField("Scripture", text: $model.draft.scripture).frame(maxWidth: 180)
             }
             .textFieldStyle(.roundedBorder).controlSize(.large)
-            if isFilledIn {
+            if !model.fillingSources.isEmpty {
                 Text("Filled in from \(model.fillingSources.map(\.name).joined(separator: " and ")). You can type over it.").font(.caption).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    .opacity(isFilledIn ? 1 : 0).accessibilityHidden(!isFilledIn)
             }
         }
         .padding()
@@ -123,9 +126,40 @@ struct RecordView: View {
     }
 }
 
+/// The current warnings. Each can be folded down to its title, to see the picture behind it.
+struct WarningsOverlay: View {
+    let issues: [HealthIssue]
+    @State private var folded: Set<String> = []
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(issues) { issue in
+                if folded.contains(issue.title) {
+                    Button { folded.remove(issue.title) } label: {
+                        Label(issue.title, systemImage: "exclamationmark.triangle.fill").font(.callout.bold()).lineLimit(1)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .foregroundStyle(issue.foreground).background(issue.background, in: Capsule())
+                    }
+                    .buttonStyle(.plain).help("Show the whole message")
+                } else {
+                    IssueBanner(issue: issue) { folded.insert(issue.title) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // A problem that comes back is shown in full again.
+        .onChange(of: issues.map(\.title)) { _, titles in folded.formIntersection(titles) }
+    }
+}
+
+private extension HealthIssue {
+    var foreground: Color { severity == .critical ? .white : .black }
+    var background: Color { severity == .critical ? Color(red: 0.75, green: 0.1, blue: 0.1) : Color(red: 1, green: 0.82, blue: 0.3) }
+}
+
 struct IssueBanner: View {
     @Environment(AppModel.self) private var model
     let issue: HealthIssue
+    let fold: () -> Void
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill").font(.title2)
@@ -137,11 +171,13 @@ struct IssueBanner: View {
             if issue.id == "muted" { Button("Unmute") { model.setMuted(false) } }
             if issue.id == "start" || issue.id == "recorder" { Button("Save Log…") { model.saveLog() } }
             if issue.id == "start" || issue.id == "recorder" { Button("Dismiss") { model.dismissProblem() } }
+            Button(action: fold) { Image(systemName: "chevron.down").font(.headline).padding(4).contentShape(Rectangle()) }
+                .buttonStyle(.plain).help("Make this message smaller").accessibilityLabel("Make this message smaller")
         }
         .padding(12)
-        .foregroundStyle(issue.severity == .critical ? .white : .black)
-        .background(issue.severity == .critical ? Color(red: 0.75, green: 0.1, blue: 0.1) : Color(red: 1, green: 0.82, blue: 0.3), in: RoundedRectangle(cornerRadius: 10))
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(issue.foreground)
+        .background(issue.background, in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .contain)
     }
 }
 

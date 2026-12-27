@@ -55,13 +55,16 @@ struct SourceBar: View {
             .help("Make this the main picture")
             .accessibilityLabel("Make \(config.label(index)) the main picture")
             Text(config.label(index)).font(.caption).lineLimit(1)
-            if isMain {
-                Text(isSide ? "Left" : "Main").font(.caption.bold()).foregroundStyle(.red)
-            } else if isInset {
-                Text(isSide ? "Right" : "Small picture").font(.caption.bold()).foregroundStyle(.orange)
-            } else if scene.mode != .single {
-                Button(isSide ? "Use on Right" : "Use as Small") { model.changeScene { $0.setInset(config.id) } }.controlSize(.small)
+            Group {
+                if isMain {
+                    Text(isSide ? "Left" : "Main").font(.caption.bold()).foregroundStyle(.red)
+                } else if isInset {
+                    Text(isSide ? "Right" : "Small picture").font(.caption.bold()).foregroundStyle(.orange)
+                } else if scene.mode != .single {
+                    Button(isSide ? "Use on Right" : "Use as Small") { model.changeScene { $0.setInset(config.id) } }.controlSize(.small)
+                }
             }
+            .frame(height: 20) // the same for every layout, so that the picture above keeps its size
         }
         .frame(width: 128)
     }
