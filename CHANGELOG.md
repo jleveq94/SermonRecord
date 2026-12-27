@@ -2,6 +2,17 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
+## v1.7.0: A new logo and app icon
+
+**New**
+- SermonRecord has a new logo and app icon: a red record button with a cross, and sound bars beside it. Look for the dark icon in the Dock and in Applications.
+- Companion: a button with the logo that shows Ready, Recording, No video or Offline. Import the new SermonRecord module (1.3.0) to get it. It is under Presets > Status.
+
+**Good to know**
+- Nothing else in the app has changed, and your buttons in Companion keep working without the new module.
+- After you update, the Mac may show the old icon for a while. Restarting the Mac usually helps.
+- The logo button has not yet been tested in Companion or on a real Stream Deck.
+
 ## v1.6.1: The picture keeps its size
 
 **Improved**

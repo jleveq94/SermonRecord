@@ -47,6 +47,8 @@ Don't unzip or double-click it. Companion opens it for you.
    Start or stop        Shows the status and time recorded. Red while recording.
    Start / Stop         Separate buttons, if you prefer them.
    Time left            Counts down to the scheduled stop.
+   Logo and status      The SermonRecord logo, with Ready, Recording, No video or
+                        Offline below it. It only shows; pressing does nothing.
    Warnings             Shows problems such as no video or no sound.
    Next service         Shows the next scheduled recording.
    Skip or restore next Skips the next weekly service, or brings it back.

@@ -1,3 +1,5 @@
+![SermonRecord logo](logo.png)
+
 ## SermonRecord
 
 1. In SermonRecord on the Mac, open **Settings > Companion** and turn on **Allow control from Bitfocus Companion**.

@@ -1,4 +1,5 @@
 import { InstanceBase, InstanceStatus, Regex, TCPHelper, combineRgb, runEntrypoint } from '@companion-module/base'
+import { logo } from './logo.js'
 import { LineReader, feedbackTests, layouts, sourceChoices, variableDefinitions, variableValues } from './protocol.js'
 
 const WHITE = combineRgb(255, 255, 255)
@@ -266,8 +267,12 @@ class SermonRecordInstance extends InstanceBase {
 				[['main_source', red, { source: number }], ['source_down', { bgcolor: GREY, color: WHITE }, { source: number }], offline], { source: number })
 		}
 		pictures.swap = preset('Pictures', 'Swap pictures', 'Swap\\npictures', BLACK, 'swap_sources', [offline])
+		// The logo with the status below it. The longest status is shortened to fit on one line.
+		const logoButton = preset('Status', 'Logo and status', `$(${label}:status) == 'Waiting for video' ? 'Waiting' : $(${label}:status)`, BLACK, null, [offline])
+		Object.assign(logoButton.style, { textExpression: true, alignment: 'center:bottom', png64: logo, pngalignment: 'center:top' })
 		return {
 			...pictures,
+			logo: logoButton,
 			record: preset('Recording', 'Start or stop', `$(${label}:status)\\n$(${label}:elapsed)`, GREEN, 'record_toggle', [['no_video', amber], ['recording', red], offline]),
 			start: preset('Recording', 'Start', 'Start\\nRecording', GREEN, 'record_start', [['recording', red], offline]),
 			stop: preset('Recording', 'Stop', 'Stop\\nRecording', BLACK, 'record_stop', [offline]),

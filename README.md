@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/logo-wide-on-dark.svg">
+  <img src="brand/logo-wide-on-light.svg" alt="SermonRecord" width="420">
+</picture>
+
 # SermonRecord
 
 A simple Mac app that records one video feed on a schedule, made for church volunteers. Runs on Apple Silicon and Intel Macs with macOS 14 or later.
@@ -108,4 +113,5 @@ To release, publish a GitHub release on `main`, using the version at the top of 
 | `Sources/SermonRecord` | The app's screens |
 | `companion-module` | The Companion module |
 | `ccb-companion-module` | The Companion module for Church Community Builder |
+| `brand` | Logo, app icon, colors and how to use them |
 | `installer` | Contents and layout of the disk image |
