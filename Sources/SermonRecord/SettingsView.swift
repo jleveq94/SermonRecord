@@ -11,7 +11,7 @@ struct SettingsView: View {
             VideoSettings().tabItem { Label("Video", systemImage: "video") }
             SoundSettings().tabItem { Label("Sound", systemImage: "speaker.wave.2") }
             FileSettings().tabItem { Label("Files", systemImage: "folder") }
-            PlanningSettings().tabItem { Label("Planning", systemImage: "calendar") }
+            IntegrationsSettings().tabItem { Label("Integrations", systemImage: "link") }
             RemoteSettings().tabItem { Label("Companion", systemImage: "square.grid.3x3") }
             SupportSettings().tabItem { Label("Support", systemImage: "lifepreserver") }
         }
@@ -121,8 +121,10 @@ private struct SoundSettings: View {
     private enum Choice: Hashable { case source(UUID), device(String) }
     @Environment(AppModel.self) private var model
     @State private var devices: [AudioDevice] = []
+    @State private var embeddedChannels: [String: Int] = [:]
 
     var body: some View {
+        @Bindable var model = model
         Form {
             Section {
                 Picker("Record sound from", selection: choice) {
@@ -145,6 +147,10 @@ private struct SoundSettings: View {
                         LabeledContent("Sound timing", value: timingText)
                     }
                 }
+                if let source = blackmagicSource {
+                    embeddedPicker("Left channel", source, \.leftChannel, 1)
+                    embeddedPicker("Right channel", source, \.rightChannel, 2)
+                }
                 if let problem = model.soundProblem {
                     Text(problem).foregroundStyle(.red)
                     if problem.contains("Privacy") {
@@ -152,26 +158,63 @@ private struct SoundSettings: View {
                     }
                 }
             } footer: {
-                Text(model.settings.soundDevice == nil
-                     ? "This is the sound that comes with the video, such as the sound embedded in an SDI signal (channels 1 and 2) or in NDI."
+                Text(model.settings.soundDevice == nil ? embeddedAdvice
                      : "For a mono feed, choose the same channel for left and right. If people's lips move after you hear them, make the sound later. If they move before, make it earlier.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 HStack { Spacer(); LevelMeters(left: model.status.left, right: model.status.right).frame(height: 110); Spacer() }
                 LevelSlider()
+                Toggle("Reduce low rumble", isOn: $model.settings.reducesRumble)
             } header: { Text("Level") } footer: {
-                Text(LevelSlider.advice + " If the sound is already distorted when it arrives, turn it down at the sound board instead. The level is remembered for each sound source.")
+                Text(LevelSlider.advice + " If the sound is already distorted when it arrives, turn it down at the sound board instead. The level is remembered for each sound source. Reducing rumble takes out the lowest tones, such as air conditioning and bumped microphones, and a little of the deepest bass and organ notes.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                HeadphoneControls()
+            } header: { Text("Listen") } footer: {
+                Text("Plays exactly what is recorded, a moment later. Use headphones, because loudspeakers near a microphone can make it howl. The volume here doesn't change the recording.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+        .frame(minHeight: 560)
         .task {
             while !Task.isCancelled {
                 devices = AudioDevice.inputs().sorted { $0.name < $1.name }
+                if case .deckLink(let name)? = blackmagicSource?.choice { embeddedChannels[name] = DeckLinkSource.audioChannels(forDevice: name) }
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+
+    private var embeddedAdvice: String {
+        let advice = "This is the sound that comes with the video, such as the sound embedded in an SDI signal or in NDI."
+        guard blackmagicSource != nil else { return advice }
+        return advice + " Most cameras and switchers use channels 1 and 2. For a mono feed, choose the same channel twice. Channels can't be changed during a recording."
+    }
+
+    /// The source whose own sound is recorded, if it is a Blackmagic device.
+    private var blackmagicSource: SourceConfig? {
+        guard model.settings.soundDevice == nil, let source = model.settings.sources.first(where: { $0.id == model.settings.audioSource }),
+              case .deckLink = source.choice else { return nil }
+        return source
+    }
+
+    private func embeddedPicker(_ title: String, _ source: SourceConfig, _ path: WritableKeyPath<SourceConfig, Int?>, _ usual: Int) -> some View {
+        var name = ""
+        if case .deckLink(let device) = source.choice { name = device }
+        let count = max(embeddedChannels[name] ?? 2, source.leftChannel ?? 1, source.rightChannel ?? 2)
+        let choice = Binding<Int> {
+            source[keyPath: path] ?? usual
+        } set: { channel in
+            guard let index = model.settings.sources.firstIndex(where: { $0.id == source.id }) else { return }
+            model.settings.sources[index][keyPath: path] = channel
+        }
+        return Picker(title, selection: choice) {
+            ForEach(Array(1...count), id: \.self) { Text("Channel \($0)").tag($0) }
+        }
+        .disabled(model.isRecording)
     }
 
     private var timingText: String {
@@ -249,6 +292,11 @@ private struct FileSettings: View {
                 }
             } header: { Text("Backup") } footer: {
                 Text("Choose an external drive, a shared folder, or a Dropbox or Google Drive folder. Copies are made after each recording.").font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Even out the volume", isOn: $model.settings.evensVolume)
+            } header: { Text("Trimmed videos and audio files") } footer: {
+                Text("Brings every sermon to the volume that podcast and video services use. The full recording is never changed.").font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 Picker("Offer to remove recordings after", selection: $model.settings.cleanupWeeks) {

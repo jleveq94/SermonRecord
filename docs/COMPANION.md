@@ -6,9 +6,9 @@ Follow the [module's readme](../companion-module/README.txt). It's also in the d
 
 **Presets** has ready-made buttons.
 
-- **Actions**: layout, main and second picture, swap, small picture position and size, start, stop, start or stop, skip or restore the next service, set title, speaker or scripture.
-- **Feedbacks**: layout, source is main or second, source has no video, recording, about to stop, any warning, critical warning, no video, no sound, next service skipped, not connected.
-- **Variables**: status, time recorded, time left, service, next service, warning, video format, sound level, free hours, title, speaker, scripture.
+- **Actions**: layout, main and second picture, swap, small picture position and size, start, stop, start or stop, sound louder, quieter, level, mute and unmute, skip or restore the next service, set title, speaker or scripture.
+- **Feedbacks**: layout, source is main or second, source has no video, recording, about to stop, any warning, critical warning, no video, no sound, sound muted, next service skipped, not connected.
+- **Variables**: status, time recorded, time left, service, next service, warning, video format, sound meter, sound level, sound muted, free hours, title, speaker, scripture.
 
 ## Protocol
 
@@ -26,6 +26,9 @@ Begin with `{"cmd":"hello","passcode":"…"}`. The app answers `{"type":"hello",
 | `swap_sources` | Trade the two pictures |
 | `inset_corner` | `value`: `top_left`, `top_right`, `bottom_left` or `bottom_right` |
 | `inset_size` | `value`: `small`, `medium` or `large` |
+| `sound_change` | `level`: how much louder, or quieter if negative, in decibels |
+| `sound_level` | `level`: -24 to 24, in decibels. 0 leaves the sound as it arrives. |
+| `mute`, `unmute`, `mute_toggle` | Mute the recorded sound. A new recording always starts unmuted. |
 | `ping` | Answers `{"type":"pong"}` |
 
 A refused command gets `{"type":"error","code":"rejected","message":"…"}`. The fields of the state message are listed in `RemoteState` in `Sources/SermonCore/RemoteControl.swift`.

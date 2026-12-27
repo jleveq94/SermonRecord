@@ -30,6 +30,9 @@ public struct HealthInput: Sendable {
     /// Why the sound device isn't working.
     public var soundDeviceProblem: String?
     public var secondsOfSilence = 0.0
+    /// Someone muted the sound of the recording.
+    public var isMuted = false
+    public var sound = SoundWatch.Verdict.good
     public var freeBytes: Int64?
     public var bytesPerHour: Int64 = 0
     public var hoursNeeded = 1.0
@@ -64,10 +67,26 @@ public enum Health {
             issues.append(.init(id: "sound", severity: matters ? .critical : .warning, title: "No sound from \(device)",
                                 advice: problem + " The recording continues without sound, and picks it up again when it returns."))
         }
-        if i.isRecording, issues.isEmpty, i.secondsOfSilence > silenceSeconds {
+        if i.isMuted {
+            issues.append(.init(id: "muted", severity: .warning, title: "The sound is muted",
+                                advice: i.isRecording ? "The recording continues without sound until you unmute it." : "It is unmuted when a recording starts."))
+        } else if i.isRecording, issues.isEmpty, i.secondsOfSilence > silenceSeconds {
             issues.append(.init(id: "audio", severity: .critical, title: "No sound",
                                 advice: i.soundDevice.map { "The recording is silent. Check that the sound board is sending to \($0), and the channels chosen in Settings." }
                                     ?? "The recording is silent. Check the sound board's feed to the camera or switcher."))
+        } else if matters {
+            switch i.sound {
+            case .good: break
+            case .distorted:
+                issues.append(.init(id: "sound-level", severity: .warning, title: "The sound is distorted",
+                                    advice: "It is too loud before it reaches this Mac. Turn it down at the sound board or camera."))
+            case .tooLoud:
+                issues.append(.init(id: "sound-level", severity: .warning, title: "The sound is too loud", advice: "Turn down the sound level, below the sound meters."))
+            case .tooQuiet where !i.isRecording: break // nobody may be speaking yet
+            case .tooQuiet:
+                issues.append(.init(id: "sound-level", severity: .warning, title: "The sound is very quiet",
+                                    advice: "If someone is speaking or singing, turn up the sound level, below the sound meters, or turn it up at the sound board."))
+            }
         }
         if let free = i.freeBytes {
             let hours = i.bytesPerHour > 0 ? Double(free - criticalFreeBytes) / Double(i.bytesPerHour) : .infinity

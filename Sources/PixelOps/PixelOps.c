@@ -38,3 +38,10 @@ void sr_fill_uyvy(uint8_t *dst, size_t dst_stride, size_t x, size_t y, size_t wi
 void sr_place_uyvy(uint8_t *dst, size_t dst_stride, size_t x, size_t y, const uint8_t *src, size_t src_stride, size_t width, size_t height) {
     sr_copy_rows(dst + y * dst_stride + x * 2, dst_stride, src, src_stride, width * 2, height);
 }
+
+void sr_pick_channels(float *dst, const int32_t *src, size_t channels, size_t left, size_t right, size_t frames) {
+    for (size_t i = 0; i < frames; i++) {
+        dst[i * 2] = (float)src[i * channels + left - 1] / 2147483648.0f;
+        dst[i * 2 + 1] = (float)src[i * channels + right - 1] / 2147483648.0f;
+    }
+}

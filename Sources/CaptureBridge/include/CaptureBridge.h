@@ -32,8 +32,10 @@ NS_SWIFT_NAME(DeckLinkSource)
 @property (class, nonatomic, readonly) BOOL isDriverInstalled;
 + (NSArray<NSString *> *)deviceNames;
 + (NSArray<SRDeckLinkMode *> *)modesForDevice:(NSString *)name;
-/// `mode` 0 means automatic.
-- (instancetype)initWithDeviceName:(NSString *)name mode:(uint32_t)mode;
+/// How many channels of sound can be received along with the video, at most 16.
++ (NSInteger)audioChannelsForDevice:(NSString *)name;
+/// `mode` 0 means automatic. Sound channels are numbered from 1.
+- (instancetype)initWithDeviceName:(NSString *)name mode:(uint32_t)mode leftChannel:(NSInteger)left rightChannel:(NSInteger)right;
 @end
 
 NS_SWIFT_NAME(NDISource)

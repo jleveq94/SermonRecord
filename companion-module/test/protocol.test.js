@@ -43,3 +43,13 @@ test('pictures', () => {
 	assert.equal(sourceChoices(null)[3].label, 'Source 4')
 	assert.equal(variableValues({ layout: 'single', mainSource: 1, insetSource: 0 }).inset_source, '')
 })
+
+test('sound', () => {
+	const values = variableValues({ soundLevel: 3, soundMuted: true })
+	assert.deepEqual([values.sound_level, values.sound_muted], ['+3 dB', 'Yes'])
+	assert.equal(variableValues({ soundLevel: -2 }).sound_level, '-2 dB')
+	assert.equal(variableValues({}).sound_level, '', 'an older app sends no level')
+	assert.equal(feedbackTests.muted({ soundMuted: true }), true)
+	assert.equal(feedbackTests.muted({}), false)
+	assert.equal(feedbackTests.muted(null), false)
+})

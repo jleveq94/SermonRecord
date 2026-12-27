@@ -20,7 +20,9 @@ struct RecordView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(spacing: 6) {
                     LevelMeters(left: model.status.left, right: model.status.right)
-                    Button(soundLevelText(model.settings.soundLevel)) { isChangingLevel = true }
+                    Button { isChangingLevel = true } label: {
+                        Text(model.isMuted ? "Muted" : soundLevelText(model.settings.soundLevel)).foregroundStyle(model.isMuted ? Color.red : Color.primary)
+                    }
                         .controlSize(.small).monospacedDigit()
                         .help("Make the recorded sound louder or quieter")
                         .accessibilityLabel("Change the sound level")
@@ -29,8 +31,11 @@ struct RecordView: View {
                                 Text("Sound level").font(.headline)
                                 LevelSlider()
                                 Text(LevelSlider.advice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                Toggle("Mute the recording", isOn: Binding { model.isMuted } set: { model.setMuted($0) })
+                                Divider().padding(.vertical, 4)
+                                HeadphoneControls()
                             }
-                            .padding().frame(width: 320)
+                            .padding().frame(width: 340)
                         }
                 }
             }
@@ -131,6 +136,7 @@ struct IssueBanner: View {
                 Text(issue.advice)
             }
             Spacer()
+            if issue.id == "muted" { Button("Unmute") { model.setMuted(false) } }
             if issue.id == "start" || issue.id == "recorder" { Button("Save Log…") { model.saveLog() } }
             if issue.id == "start" || issue.id == "recorder" { Button("Dismiss") { model.dismissProblem() } }
         }
@@ -159,6 +165,43 @@ struct LevelSlider: View {
             Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary).accessibilityHidden(true)
             Text(soundLevelText(model.settings.soundLevel)).monospacedDigit().frame(width: 52, alignment: .trailing)
             Button("Reset") { model.settings.soundLevel = 0 }.disabled(model.settings.soundLevel == 0)
+        }
+    }
+}
+
+/// Chooses where to hear the recorded sound.
+struct HeadphoneControls: View {
+    @Environment(AppModel.self) private var model
+    @State private var devices: [AudioDevice] = []
+    var body: some View {
+        @Bindable var model = model
+        Group {
+            Picker("Listen on headphones", selection: choice) {
+                Text("Off").tag(String?.none)
+                ForEach(devices) { Text($0.name).tag(String?.some($0.uid)) }
+                if let chosen = model.settings.headphones, !devices.contains(where: { $0.uid == chosen.uid }) {
+                    Text("\(chosen.name) (not found)").tag(String?.some(chosen.uid))
+                }
+            }
+            if model.settings.headphones != nil {
+                LabeledContent("Volume") { Slider(value: $model.settings.headphoneVolume, in: 0...1).accessibilityLabel("Headphone volume") }
+            }
+            if let problem = model.headphoneProblem { Text(problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+        }
+        .task {
+            while !Task.isCancelled {
+                devices = AudioDevice.outputs().sorted { $0.name < $1.name }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private var choice: Binding<String?> {
+        Binding {
+            model.settings.headphones?.uid
+        } set: { uid in
+            guard uid != model.settings.headphones?.uid else { return }
+            model.settings.headphones = devices.first { $0.uid == uid }.map { Headphones(uid: $0.uid, name: $0.name) }
         }
     }
 }

@@ -23,7 +23,7 @@ final class MediaTests: XCTestCase {
     }
 
     private func recording(width: Int = 1280, height: Int = 720, seconds: Double = 6, rate: Double = 48_000,
-                           skipping gap: Range<Double> = 0..<0, resizeAfter: Double = .infinity) async throws -> (URL, Recorder) {
+                           level: Double = 0.3, skipping gap: Range<Double> = 0..<0, resizeAfter: Double = .infinity) async throws -> (URL, Recorder) {
         let url = folder.appendingPathComponent("\(UUID().uuidString).mov")
         let recorder = Recorder(url: url, quality: .recommended, resolution: .source)
         let samples = Int(rate / 30)
@@ -32,7 +32,7 @@ final class MediaTests: XCTestCase {
             if !gap.contains(time) {
                 let picture = time < resizeAfter ? buffer(width, height, shade: UInt8(60 + frame % 100)) : buffer(640, 480, kCVPixelFormatType_32BGRA, shade: 90)
                 recorder.appendVideo(picture, time: 1000 + time, frameRate: 30)
-                let tone = (0..<samples * 2).map { Float(sin(Double($0 / 2) * 0.05) * 0.3) }
+                let tone = (0..<samples * 2).map { Float(sin(Double($0 / 2) * 0.05) * level) }
                 recorder.appendAudio(tone, sampleRate: rate, time: 1000 + time)
             }
             recorder.tick(now: 1000 + time)
@@ -73,6 +73,62 @@ final class MediaTests: XCTestCase {
         let length = await Exporter.duration(audio)
         XCTAssertEqual(try XCTUnwrap(length), 3, accuracy: 0.2)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".") }, [])
+    }
+
+    /// Quiet and loud recordings end up equally loud, in step with the picture, and the recording itself isn't touched.
+    func testEvensOutTheVolume() async throws {
+        for level in [0.02, 0.8] {
+            let (url, _) = try await recording(seconds: 8, level: level, skipping: 3..<5)
+            let original = try Data(contentsOf: url), asset = AVURLAsset(url: url)
+            let all = CMTimeRange(start: .zero, duration: try await asset.load(.duration))
+            let change = try await VolumeEvener.change(for: asset, all) { _ in }
+            XCTAssertEqual(try XCTUnwrap(change), level < 0.1 ? 18 : -14, accuracy: 3)
+
+            let trimmed = folder.appendingPathComponent("even.mp4"), audio = folder.appendingPathComponent("even.m4a")
+            try await Exporter.trim(url, from: 1.5, to: 7.5, evensVolume: true, destination: trimmed) { _ in }
+            try await Exporter.audio(url, evensVolume: true, destination: audio) { _ in }
+            let result = try await inspect(trimmed)
+            XCTAssertEqual(result.codec, kCMVideoCodecType_HEVC)
+            XCTAssertEqual(result.size, CGSize(width: 1280, height: 720))
+            XCTAssertEqual(result.video, 6, accuracy: 0.15)
+            XCTAssertEqual(result.audio, 6, accuracy: 0.15)
+            let length = await Exporter.duration(audio)
+            XCTAssertEqual(try XCTUnwrap(length), all.duration.seconds, accuracy: 0.15)
+            for file in [trimmed, audio] {
+                let even = AVURLAsset(url: file)
+                let left = try await VolumeEvener.change(for: even, CMTimeRange(start: .zero, duration: try await even.load(.duration))) { _ in }
+                XCTAssertLessThan(abs(left ?? 0), 1, "\(file.lastPathComponent) at level \(level)")
+            }
+            let before = try await soundReturns(url, after: 4), after = try await soundReturns(trimmed, after: 2.5)
+            XCTAssertEqual(after, before - 1.5, accuracy: 0.03, "in step with the picture")
+            XCTAssertEqual(try Data(contentsOf: url), original)
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".") }, [])
+    }
+
+    /// When the sound comes back after a silent moment.
+    private func soundReturns(_ url: URL, after start: Double) async throws -> Double {
+        let asset = AVURLAsset(url: url)
+        var frame = 0, found: Int?
+        try await VolumeEvener.read(asset, CMTimeRange(start: .zero, duration: try await asset.load(.duration)), progress: { _ in }) { samples in
+            for i in stride(from: 0, to: samples.count, by: 2) where found == nil && frame + i / 2 > Int(start * 48_000) && abs(samples[i]) > 0.01 { found = frame + i / 2 }
+            frame += samples.count / 2
+        }
+        return Double(try XCTUnwrap(found)) / 48_000
+    }
+
+    func testNoticesSoundThatArrivesDistorted() {
+        let (pipeline, input) = onePipeline()
+        let clean = (0..<3200).map { Float(sin(Double($0 / 2) * 0.05)) }
+        input.didReceiveAudio(clean.map { $0 * 0.9 }, frames: 1600, sampleRate: 48_000, time: 0)
+        XCTAssertFalse(input.readStatus().isCut)
+        input.didReceiveAudio(clean.map { min(max($0 * 3, -1), 1) }, frames: 1600, sampleRate: 48_000, time: 0.1)
+        XCTAssertTrue(input.readStatus().isCut)
+        XCTAssertFalse(input.readStatus().isCut, "only once")
+        input.adjust(SoundAdjustment(gain: 12))
+        for i in 0..<10 { input.didReceiveAudio(clean.map { $0 * 0.9 }, frames: 1600, sampleRate: 48_000, time: 0.2 + Double(i) / 30) }
+        XCTAssertGreaterThan(input.readStatus().heldBack, 6)
+        withExtendedLifetime(pipeline) {}
     }
 
     func testRecords4K() async throws {
@@ -142,7 +198,7 @@ final class MediaTests: XCTestCase {
     func testMissingDriversAreReported() throws {
         try XCTSkipIf(DeckLinkSource.isDriverInstalled, "Desktop Video is installed here")
         XCTAssertEqual(DeckLinkSource.deviceNames(), [])
-        XCTAssertThrowsError(try DeckLinkSource(deviceName: "x", mode: 0).start(with: onePipeline().1))
+        XCTAssertThrowsError(try DeckLinkSource(deviceName: "x", mode: 0, leftChannel: 1, rightChannel: 2).start(with: onePipeline().1))
         if !NDISource.isRuntimeInstalled { XCTAssertThrowsError(try NDISource(sourceName: "x").start(with: onePipeline().1)) }
     }
 

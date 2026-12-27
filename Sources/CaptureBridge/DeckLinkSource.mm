@@ -1,13 +1,14 @@
 #import "CaptureBridge.h"
 #import "DeckLinkAPI.h"
 #import "FramePool.h"
+#import "PixelOps.h"
 #include <atomic>
 #include <vector>
 
 namespace {
 
 constexpr BMDTimeScale kTimeScale = 1'000'000;
-constexpr uint32_t kChannels = 2;
+constexpr NSInteger kMostChannels = 16;
 
 template <typename T> void releaseAndClear(T *&p) {
     if (p) p->Release();
@@ -25,6 +26,16 @@ bool boolAttribute(IDeckLink *device, BMDDeckLinkAttributeID id, bool fallback) 
     bool value = fallback;
     if (device->QueryInterface(IID_IDeckLinkAttributes, (void **)&attributes) == S_OK) {
         if (attributes->GetFlag(id, &value) != S_OK) value = fallback;
+        attributes->Release();
+    }
+    return value;
+}
+
+int64_t numberAttribute(IDeckLink *device, BMDDeckLinkAttributeID id, int64_t fallback) {
+    IDeckLinkAttributes *attributes = nullptr;
+    int64_t value = fallback;
+    if (device->QueryInterface(IID_IDeckLinkAttributes, (void **)&attributes) == S_OK) {
+        if (attributes->GetInt(id, &value) != S_OK) value = fallback;
         attributes->Release();
     }
     return value;
@@ -55,7 +66,8 @@ bool isInterlaced(IDeckLinkDisplayMode *mode) {
 
 class InputCallback : public IDeckLinkInputCallback {
 public:
-    InputCallback(IDeckLinkInput *input, id<SRCaptureSink> sink, bool detects) : input_(input), sink_(sink), detects_(detects) {}
+    InputCallback(IDeckLinkInput *input, id<SRCaptureSink> sink, bool detects, uint32_t channels, uint32_t left, uint32_t right)
+        : input_(input), sink_(sink), detects_(detects), channels_(channels), left_(left), right_(right) {}
 
     void setMode(IDeckLinkDisplayMode *mode) {
         BMDTimeValue duration = 0;
@@ -130,9 +142,8 @@ private:
         void *bytes = nullptr;
         long frames = packet->GetSampleFrameCount();
         if (frames <= 0 || packet->GetPacketTime(&time, kTimeScale) != S_OK || packet->GetBytes(&bytes) != S_OK) return;
-        const int32_t *in = (const int32_t *)bytes;
-        samples_.resize(frames * kChannels);
-        for (size_t i = 0; i < samples_.size(); i++) samples_[i] = float(in[i]) / 2147483648.0f;
+        samples_.resize(frames * 2);
+        sr_pick_channels(samples_.data(), (const int32_t *)bytes, channels_, left_, right_, frames);
         [sink_ didReceiveAudio:samples_.data() frames:frames sampleRate:48000 time:double(time) / kTimeScale];
     }
 
@@ -140,6 +151,7 @@ private:
     IDeckLinkInput *input_; // kept alive by SRDeckLinkSource, which stops the streams first
     id<SRCaptureSink> sink_;
     bool detects_;
+    uint32_t channels_, left_, right_;
     std::atomic<bool> interlaced_{false};
     std::atomic<double> frameRate_{30};
     FramePool pool_;
@@ -161,6 +173,7 @@ private:
 @implementation SRDeckLinkSource {
     NSString *_name;
     uint32_t _mode;
+    uint32_t _left, _right;
     IDeckLinkInput *_input;
     InputCallback *_callback;
 }
@@ -200,10 +213,22 @@ private:
     return modes;
 }
 
-- (instancetype)initWithDeviceName:(NSString *)name mode:(uint32_t)mode {
++ (NSInteger)audioChannelsForDevice:(NSString *)name {
+    __block NSInteger count = 2;
+    forEachInput(^bool(IDeckLink *device, IDeckLinkInput *) {
+        if (![deviceName(device) isEqualToString:name]) return true;
+        count = MIN(MAX((NSInteger)numberAttribute(device, BMDDeckLinkMaximumAudioChannels, 2), 2), kMostChannels);
+        return false;
+    });
+    return count;
+}
+
+- (instancetype)initWithDeviceName:(NSString *)name mode:(uint32_t)mode leftChannel:(NSInteger)left rightChannel:(NSInteger)right {
     if ((self = [super init])) {
         _name = [name copy];
         _mode = mode;
+        _left = (uint32_t)MIN(MAX(left, 1), kMostChannels);
+        _right = (uint32_t)MIN(MAX(right, 1), kMostChannels);
     }
     return self;
 }
@@ -240,7 +265,9 @@ private:
     _input = found;
     bool automatic = detects && _mode == 0;
     BMDDisplayMode startMode = _mode ? _mode : bmdModeHD1080p2997;
-    _callback = new InputCallback(_input, sink, automatic);
+    // The card offers only these numbers of channels.
+    uint32_t last = MAX(_left, _right), channels = last <= 2 ? 2 : last <= 8 ? 8 : 16;
+    _callback = new InputCallback(_input, sink, automatic, channels, _left, _right);
 
     IDeckLinkDisplayModeIterator *iterator = nullptr;
     if (_input->GetDisplayModeIterator(&iterator) == S_OK) {
@@ -254,7 +281,13 @@ private:
 
     _input->SetCallback(_callback);
     HRESULT result = _input->EnableVideoInput(startMode, bmdFormat8BitYUV, automatic ? bmdVideoInputEnableFormatDetection : bmdVideoInputFlagDefault);
-    if (result == S_OK) result = _input->EnableAudioInput(bmdAudioSampleRate48kHz, bmdAudioSampleType32bitInteger, kChannels);
+    if (result == S_OK && _input->EnableAudioInput(bmdAudioSampleRate48kHz, bmdAudioSampleType32bitInteger, channels) != S_OK) {
+        [self stop];
+        if (error) *error = SRMakeError(channels == 2
+            ? [NSString stringWithFormat:@"“%@” wouldn't start its sound. Another app may be using it.", _name]
+            : [NSString stringWithFormat:@"“%@” doesn't offer sound channel %u. Choose the channels again in Settings > Sound.", _name, last]);
+        return NO;
+    }
     if (result == S_OK) result = _input->StartStreams();
     if (result != S_OK) {
         [self stop];

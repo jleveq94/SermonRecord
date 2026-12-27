@@ -14,11 +14,19 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
         /// Peak level per channel in dBFS since the status was last read.
         public var left: Float = -100
         public var right: Float = -100
+        /// Whether the sound arrived already distorted, and by how many decibels loud moments were held back, since then.
+        public var isCut = false
+        public var heldBack: Float = 0
         /// Totals since connecting, for the troubleshooting log.
         public var videoFrames = 0
         public var audioPackets = 0
         public var clockRestarts = 0
         public init() {}
+
+        /// Uses another source's sound with this one's picture.
+        public mutating func takeSound(from other: Status) {
+            (left, right, lastLoudAudio, isCut, heldBack) = (other.left, other.right, other.lastLoudAudio, other.isCut, other.heldBack)
+        }
     }
 
     public let id: UUID
@@ -28,6 +36,9 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
     private var clock = SourceClock()
     private var status = Status()
     private var peaks: (Float, Float) = (0, 0)
+    private var isCut = false
+    private var heldBack: Float = 0
+    private var rumble = RumbleFilter()
     private var gain = AudioGain()
     private var newest: (buffer: CVPixelBuffer, time: Double)?
     private var source: CaptureSource?
@@ -57,13 +68,21 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
             func decibels(_ v: Float) -> Float { v > 0.00001 ? 20 * log10(v) : -100 }
             result.left = decibels(peaks.0)
             result.right = decibels(peaks.1)
+            (result.isCut, result.heldBack) = (isCut, heldBack)
             peaks = (0, 0)
+            (isCut, heldBack) = (false, 0)
             return result
         }
     }
 
-    /// Makes the sound louder or quieter, in decibels. The meters show the result.
-    func setGain(_ decibels: Double) { lock.withLock { if gain.decibels != decibels { gain.decibels = decibels } } }
+    /// The meters show the result.
+    func adjust(_ sound: SoundAdjustment) {
+        lock.withLock {
+            gain.decibels = sound.gain
+            gain.isMuted = sound.isMuted
+            rumble.isOn = sound.reducesRumble
+        }
+    }
 
     var clockLag: Double { lock.withLock { clock.lag } }
 
@@ -107,10 +126,13 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
         var (left, right) = peak()
         // Hiss that was made louder is still silence.
         let isMoreThanHiss = max(left, right) > pow(10, (Health.silenceLevel - 10) / 20)
+        let arrivedCut = max(left, right) >= 0.999 && SoundWatch.isCut(sound)
         let isChanged = lock.withLock {
-            if gain.isUnchanged { return false }
-            gain.process(&sound, sampleRate: sampleRate)
-            return true
+            isCut = isCut || arrivedCut
+            rumble.process(&sound, sampleRate: sampleRate)
+            let isChanged = rumble.isOn || !gain.isUnchanged
+            heldBack = max(heldBack, gain.process(&sound, sampleRate: sampleRate))
+            return isChanged
         }
         if isChanged { (left, right) = peak() }
         let isLoud = isMoreThanHiss && max(left, right) > pow(10, Health.silenceLevel / 20)

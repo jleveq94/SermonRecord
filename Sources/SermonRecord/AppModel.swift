@@ -33,6 +33,19 @@ final class AppModel {
         var error: String?
     }
 
+    private struct HeadphoneLink {
+        var headphones: Headphones
+        var monitor: HeadphoneMonitor?
+        var nextAttempt = 0.0
+    }
+
+    /// Everything that affects how loud the sound is.
+    private struct SoundSetup: Equatable {
+        var source: UUID?
+        var device: SoundDevice?
+        var adjustment = SoundAdjustment()
+    }
+
     static let shared = AppModel()
 
     // Saved
@@ -51,6 +64,10 @@ final class AppModel {
     private(set) var hasVideo = false
     /// Why the chosen sound device isn't working, if it isn't.
     private(set) var soundProblem: String?
+    /// Lasts until someone unmutes it or the next recording starts, so that no service is lost to a forgotten button.
+    private(set) var isMuted = false
+    /// Why nothing can be heard on the headphones.
+    private(set) var headphoneProblem: String?
     private(set) var issues: [HealthIssue] = []
     private(set) var now = Date()
     private(set) var recorderStats = Recorder.Stats()
@@ -89,6 +106,11 @@ final class AppModel {
     @ObservationIgnored private var nextStatusLog = 0.0
     @ObservationIgnored let log: EventLog
     @ObservationIgnored private var recordingSince = 0.0
+    /// When the sound was last muted or unmuted.
+    @ObservationIgnored private var soundSince = 0.0
+    @ObservationIgnored private var soundWatch = SoundWatch()
+    @ObservationIgnored private var soundSetup = SoundSetup()
+    @ObservationIgnored private var headphoneLink: HeadphoneLink?
     @ObservationIgnored private var nextStartAttempt = 0.0
     @ObservationIgnored private var nextBackupAttempt = 0.0
     @ObservationIgnored private var isBackingUp = false
@@ -150,8 +172,9 @@ final class AppModel {
         }
         var levelOnly = old
         levelOnly.soundLevels = settings.soundLevels
-        if levelOnly == settings { // often, while someone moves the slider
-            log.write("sound", "Level \(settings.soundLevel) dB")
+        levelOnly.headphoneVolume = settings.headphoneVolume
+        if levelOnly == settings { // often, while someone moves a slider
+            if settings.soundLevel != old.soundLevel { log.write("sound", "Level \(settings.soundLevel) dB") }
             return syncInputs()
         }
         log.write("settings", describe(settings))
@@ -305,7 +328,8 @@ final class AppModel {
         guard timer != nil || connections.isEmpty else { return }
         for (id, connection) in connections {
             let config = settings.sources.first { $0.id == id }
-            if config == nil || config!.choice != connection.config.choice || config!.deckLinkMode != connection.config.deckLinkMode {
+            if config == nil || config!.choice != connection.config.choice || config!.deckLinkMode != connection.config.deckLinkMode
+                || (config!.leftChannel, config!.rightChannel) != (connection.config.leftChannel, connection.config.rightChannel) {
                 pipeline.removeInput(id)
                 inputs[id] = nil
                 connections[id] = nil
@@ -318,9 +342,61 @@ final class AppModel {
             sourceStates[config.id] = SourceState()
         }
         syncSoundDevice()
-        pipeline.setScene(settings.scene, audioSource: settings.soundDevice == nil ? settings.audioSource : soundID,
-                          audioDelay: Double(settings.soundDevice?.delayMilliseconds ?? 0) / 1000, audioGain: Double(settings.soundLevel))
+        let sound = SoundSetup(source: settings.soundDevice == nil ? settings.audioSource : soundID, device: settings.soundDevice,
+                               adjustment: SoundAdjustment(delay: Double(settings.soundDevice?.delayMilliseconds ?? 0) / 1000, gain: Double(settings.soundLevel),
+                                                           isMuted: isMuted, reducesRumble: settings.reducesRumble))
+        pipeline.setScene(settings.scene, audioSource: sound.source, sound: sound.adjustment)
+        if sound != soundSetup { // judge it afresh
+            soundSetup = sound
+            soundWatch.reset()
+        }
+        syncHeadphones()
         pipeline.showsSourcePreviews = settings.sources.count > 1
+    }
+
+    func setMuted(_ muted: Bool) {
+        guard muted != isMuted else { return }
+        isMuted = muted
+        soundSince = hostSeconds()
+        log.write("sound", muted ? "Muted" : "Unmuted")
+        syncInputs()
+    }
+
+    private func syncHeadphones() {
+        if headphoneLink?.headphones != settings.headphones {
+            stopHeadphones()
+            headphoneLink = settings.headphones.map { HeadphoneLink(headphones: $0) }
+            headphoneProblem = nil
+        }
+        headphoneLink?.monitor?.volume = Float(settings.headphoneVolume)
+    }
+
+    private func stopHeadphones() {
+        pipeline.setHeadphones(nil)
+        headphoneLink?.monitor?.stop()
+        headphoneLink?.monitor = nil
+    }
+
+    /// Connects the headphones, and again whenever they come back.
+    private func checkHeadphones(_ host: Double) {
+        guard let link = headphoneLink, host >= link.nextAttempt else { return }
+        if let monitor = link.monitor {
+            guard host - monitor.lastPlayed > 2 else { return }
+            log.write("sound", "Headphones stopped: \(link.headphones.name)")
+            stopHeadphones()
+        }
+        headphoneLink?.nextAttempt = host + 3
+        var problem: String?
+        do {
+            let monitor = try HeadphoneMonitor(uid: link.headphones.uid, volume: Float(settings.headphoneVolume))
+            headphoneLink?.monitor = monitor
+            pipeline.setHeadphones(monitor)
+            log.write("sound", "Listening on \(link.headphones.name)")
+        } catch {
+            problem = "Nothing can be played on \(link.headphones.name): \(error.localizedDescription)"
+            if problem != headphoneProblem { log.write("sound", "\(link.headphones.name): \(describeError(error))") }
+        }
+        if problem != headphoneProblem { headphoneProblem = problem }
     }
 
     private func syncSoundDevice() {
@@ -367,7 +443,7 @@ final class AppModel {
         soundLink = link
         let problem = host - link.lastSound > 3 ? link.error ?? "It isn't sending any sound." : nil
         if problem != soundProblem { soundProblem = problem }
-        (program.left, program.right, program.lastLoudAudio) = (now.left, now.right, now.lastLoudAudio)
+        program.takeSound(from: now)
     }
 
     /// macOS treats every sound input as a microphone, and gives silence to an app that isn't allowed to use it.
@@ -415,16 +491,19 @@ final class AppModel {
             if config.id == settings.scene.main {
                 (program.lastVideo, program.width, program.height, program.frameRate) = (now.lastVideo, now.width, now.height, now.frameRate)
             }
-            if settings.soundDevice == nil, config.id == settings.audioSource { (program.left, program.right, program.lastLoudAudio) = (now.left, now.right, now.lastLoudAudio) }
+            if settings.soundDevice == nil, config.id == settings.audioSource { program.takeSound(from: now) }
         }
         readSoundDevice(host, &program)
         if status != program { status = program }
+        if !isMuted { soundWatch.add(now: host, loudest: max(program.left, program.right), isCut: program.isCut, heldBack: program.heldBack) }
+        checkHeadphones(host)
     }
 
     private func makeSource(_ config: SourceConfig, index: Int) -> CaptureSource? {
         switch config.choice {
         case .none: return nil
-        case .deckLink(let name): return DeckLinkSource(deviceName: name, mode: config.deckLinkMode)
+        case .deckLink(let name): return DeckLinkSource(deviceName: name, mode: config.deckLinkMode,
+                                                           leftChannel: config.leftChannel ?? 1, rightChannel: config.rightChannel ?? 2)
         case .ndi(let name): return NDISource(sourceName: name)
         case .testPattern: return TestPatternSource(variant: index % 2)
         }
@@ -500,6 +579,8 @@ final class AppModel {
         self.recorder = recorder
         recorderStats = Recorder.Stats()
         recordingSince = hostSeconds()
+        setMuted(false)
+        soundWatch.reset()
         dropHistory = []
         recordingProblem = nil
         current = recording
@@ -566,9 +647,10 @@ final class AppModel {
 
     private func continueRecording(_ occurrence: Occurrence?) {
         continuesAfterFinish = false
-        let problem = recordingProblem
+        let problem = recordingProblem, wasMuted = isMuted
         do {
             try startRecording(occurrence)
+            setMuted(wasMuted)
             recordingProblem = HealthIssue(id: "recorder", severity: .critical, title: "The recording was interrupted, and continues in a new file",
                                            advice: "Nothing needs to be done now. Details: \(problem?.advice ?? "")")
         } catch {
@@ -582,6 +664,7 @@ final class AppModel {
         while isFinishing { try? await Task.sleep(for: .milliseconds(100)) }
         for id in inputs.keys { pipeline.removeInput(id) }
         if soundLink != nil { pipeline.removeInput(soundID) }
+        stopHeadphones()
         remote.stop()
         log.write("app", "Closed")
         _ = log.contents() // waits until everything is written
@@ -647,7 +730,7 @@ final class AppModel {
 
     func saveTrim(_ id: UUID, start: Double, end: Double) {
         run(id, "Saving the trimmed video…") { recording, progress in
-            try await Exporter.trim(recording.url(.full), from: start, to: end, destination: recording.url(.trimmed), progress: progress)
+            try await Exporter.trim(recording.url(.full), from: start, to: end, evensVolume: self.settings.evensVolume, destination: recording.url(.trimmed), progress: progress)
             self.update(id) { $0.files.insert(.trimmed); $0.backedUp.remove(.trimmed); $0.trimStart = start; $0.trimEnd = end }
             // Audio saved from an earlier trim would no longer match.
             if recording.files.contains(.audio) { try await self.exportAudio(id, progress) }
@@ -660,7 +743,8 @@ final class AppModel {
 
     private func exportAudio(_ id: UUID, _ progress: @escaping @Sendable (Double) -> Void) async throws {
         guard let recording = recordings.first(where: { $0.id == id }) else { return }
-        try await Exporter.audio(recording.url(recording.files.contains(.trimmed) ? .trimmed : .full), destination: recording.url(.audio), progress: progress)
+        try await Exporter.audio(recording.url(recording.files.contains(.trimmed) ? .trimmed : .full), evensVolume: settings.evensVolume,
+                                 destination: recording.url(.audio), progress: progress)
         update(id) { $0.files.insert(.audio); $0.backedUp.remove(.audio) }
     }
 
@@ -769,7 +853,9 @@ final class AppModel {
         }
         input.soundDevice = settings.soundDevice?.name
         input.soundDeviceProblem = soundProblem
-        if isRecording { input.secondsOfSilence = host - max(status.lastLoudAudio ?? 0, recordingSince) }
+        if isRecording { input.secondsOfSilence = host - max(status.lastLoudAudio ?? 0, recordingSince, soundSince) }
+        input.isMuted = isMuted
+        input.sound = soundWatch.verdict
         input.freeBytes = freeBytes
         input.bytesPerHour = estimatedBytesPerHour
         if let end = recordingEnd { input.hoursNeeded = max(end.timeIntervalSince(now) / 3600, 0.25) }
@@ -852,6 +938,11 @@ final class AppModel {
             changeScene { $0.setInset(id) }
         case .setCorner(let corner): changeScene { $0.corner = corner }
         case .setInsetSize(let size): changeScene { $0.size = size }
+        case .setSoundLevel(let level): settings.soundLevel = level
+        case .changeSoundLevel(let change): settings.soundLevel += change
+        case .mute: setMuted(true)
+        case .unmute: setMuted(false)
+        case .toggleMute: setMuted(!isMuted)
         case .hello, .ping: break
         }
         publishRemoteState()
@@ -874,6 +965,7 @@ final class AppModel {
         state.serviceName = current?.serviceName ?? ""
         state.videoOK = hasVideo
         state.videoFormat = hasVideo ? formatText : ""
+        (state.soundLevel, state.soundMuted) = (settings.soundLevel, isMuted)
         state.audioLevel = Int(max(status.left, status.right).rounded())
         state.audioOK = status.lastLoudAudio.map { hostSeconds() - $0 < Health.silenceSeconds } ?? false
         if let issue = issues.first {

@@ -51,12 +51,19 @@ Don't unzip or double-click it. Companion opens it for you.
    Next service         Shows the next scheduled recording.
    Skip or restore next Skips the next weekly service, or brings it back.
 
+   Louder / Quieter     Changes the level of the recorded sound by 1 dB, and
+                        shows the level.
+   Mute or unmute       Red while the recorded sound is muted. The sound comes
+                        back by itself when the next recording starts.
+   Sound meter          Shows how loud the recorded sound is.
+
    One picture, Picture in picture, Side by side
                         Choose the layout. Green shows which one is on.
    Main 1 to 4          Choose the main picture. Red shows which one is on,
                         gray means that source has no video.
    Swap pictures        Trades the main and small pictures.
 
+   The sound buttons need SermonRecord 1.6 or later.
    The picture buttons need two or more sources in SermonRecord's settings.
    The Stop buttons act at once, without asking. Stopping a scheduled recording
    ends it for that service. It won't start again by itself.
@@ -71,15 +78,20 @@ MAKING YOUR OWN BUTTONS
                Set layout; Set main picture; Set second picture; Swap;
                Set small picture position; Set small picture size
 
+               Make the sound louder or quieter; Set the sound level;
+               Mute, unmute, or mute/unmute the sound
+
    Feedbacks   Layout is; Source is the main picture; Source is the second
                picture; Source has no video;
                Recording; Recording is about to stop; Any warning;
                Critical warning; No video signal; No sound;
+               Sound is muted;
                Next service is skipped; SermonRecord is not connected
 
    Variables   status, elapsed, remaining, service, next_name, next_time,
                next_skipped, alert, video_format, audio_level, free_hours,
-               layout, main_source, inset_source, title, speaker, scripture
+               layout, main_source, inset_source, title, speaker, scripture,
+               sound_level, sound_muted
 
    To show a variable on a button, type it like this, using your connection's
    name in Companion:  $(sermonrecord:elapsed)

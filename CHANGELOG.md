@@ -2,19 +2,26 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
-## v1.6.0: Sound level control, and one tab for planning
+## v1.6.0: Sound controls, headphones, and an Integrations tab
 
 **New**
-- Make the recorded sound louder or quieter, by up to 24 dB. Click the number below the sound meters on the Record tab, or use the slider in Settings > Sound. You can change it during a recording.
-- The meters show the level that is recorded. When you make the sound louder, sudden loud moments are held back so that they don't distort.
-- The level is remembered for each sound source, so switching from the camera to a sound device doesn't change it.
+- Make the recorded sound louder or quieter, by up to 24 dB, or mute it. Click the number below the sound meters on the Record tab, or use Settings > Sound. You can change it during a recording. The level is remembered for each sound source.
+- A yellow warning appears if the sound stays too loud, arrives distorted, or is very quiet for a few minutes. Until now there was only a warning for no sound at all.
+- Listen on headphones to exactly what is recorded, a moment later. Choose them in Settings > Sound or below the sound meters.
+- Trimmed videos and audio files are brought to the same volume, the one that podcast and video services use. You can turn this off in Settings > Files. The full recording is never changed.
+- Reduce low rumble, such as air conditioning and bumped microphones. It is off until you turn it on in Settings > Sound.
+- With a Blackmagic device, choose which channels of the SDI signal to record, up to 16 if the device has them.
+- Companion: buttons for louder, quieter and mute, and a sound meter. Import the new SermonRecord module (1.2.0) to get them.
 
 **Improved**
-- Planning Center and Church Community Builder now share one tab in Settings, called Planning. Choose between them at the top. Your connections and choices stay as they were.
+- Planning Center and Church Community Builder now share one tab in Settings, called Integrations. Choose your service at the top. A tick shows which one is connected, and you can use both. Your connections and choices stay as they were.
+- The meters show the level that is recorded. When you make the sound louder, sudden loud moments are held back so that they don't distort.
 
 **Good to know**
-- The level changes only the recording, not the sound in the room. If the sound is already distorted when it reaches the Mac, turn it down at the sound board instead.
-- Not yet tested with a real sound board or audio interface. Make a short trial recording and listen to it.
+- A muted recording shows a warning, and the sound comes back by itself when the next recording starts.
+- The controls change only the recording, not the sound in the room. If the sound is already distorted when it reaches the Mac, turn it down at the sound board instead.
+- Use headphones, not loudspeakers, to listen. Loudspeakers near a microphone can make it howl.
+- Not yet tested with a real sound board, audio interface, headphones, Blackmagic device or Stream Deck. Make a short trial recording and listen to it.
 
 ## v1.5.0: Church Community Builder in the app
 

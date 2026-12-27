@@ -51,7 +51,6 @@ public final class Recorder: @unchecked Sendable {
     private var minimumGap = 0.004
 
     private static let timeScale: CMTimeScale = 90_000
-    private static let audioFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: true)!
 
     public init(url: URL, quality: QualityPreset, resolution: ResolutionLimit, mode: Mode = .normal) {
         self.url = url; self.mode = mode; self.quality = quality; self.resolution = resolution
@@ -146,12 +145,7 @@ public final class Recorder: @unchecked Sendable {
             ],
             AVVideoCompressionPropertiesKey: compression,
         ]
-        let audio: [String: Any] = [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: 48_000,
-            AVNumberOfChannelsKey: 2,
-            AVEncoderBitRateKey: QualityPreset.audioBitRate,
-        ]
+        let audio = AudioPackets.encoded(bitRate: QualityPreset.audioBitRate)
         guard writer.canApply(outputSettings: video, forMediaType: .video), writer.canApply(outputSettings: audio, forMediaType: .audio) else {
             throw RecorderError.unsupportedFormat
         }
@@ -229,17 +223,7 @@ public final class Recorder: @unchecked Sendable {
     private func append(_ samples: [Float]) -> Bool {
         guard let writer, writer.status == .writing, audioInput.isReadyForMoreMediaData else { return false }
         let frames = samples.count / 2
-        let bytes = samples.count * MemoryLayout<Float>.size
-        var block: CMBlockBuffer?
-        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes, blockAllocator: nil, customBlockSource: nil,
-                                                 offsetToData: 0, dataLength: bytes, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr,
-              let block, CMBlockBufferReplaceDataBytes(with: samples, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes) == noErr
-        else { return false }
-        var sample: CMSampleBuffer?
-        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(
-            allocator: nil, dataBuffer: block, formatDescription: Self.audioFormat.formatDescription, sampleCount: frames,
-            presentationTimeStamp: CMTime(value: CMTimeValue(timeline.written), timescale: 48_000),
-            packetDescriptions: nil, sampleBufferOut: &sample) == noErr, let sample else { return false }
+        guard let sample = AudioPackets.packet(samples, start: timeline.written) else { return false }
         guard audioInput.append(sample) else { fail(writer.error); return false }
         timeline.advance(frames)
         return true
@@ -247,10 +231,10 @@ public final class Recorder: @unchecked Sendable {
 
     private func convert(_ samples: [Float], from rate: Double) -> [Float]? {
         guard let input = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2, interleaved: true) else { return nil }
-        if converter?.inputFormat.sampleRate != rate { converter = AVAudioConverter(from: input, to: Self.audioFormat) }
+        if converter?.inputFormat.sampleRate != rate { converter = AVAudioConverter(from: input, to: AudioPackets.format) }
         let frames = AVAudioFrameCount(samples.count / 2)
         guard let converter, let source = AVAudioPCMBuffer(pcmFormat: input, frameCapacity: frames),
-              let output = AVAudioPCMBuffer(pcmFormat: Self.audioFormat, frameCapacity: AVAudioFrameCount(Double(frames) * 48_000 / rate) + 64)
+              let output = AVAudioPCMBuffer(pcmFormat: AudioPackets.format, frameCapacity: AVAudioFrameCount(Double(frames) * 48_000 / rate) + 64)
         else { return nil }
         source.frameLength = frames
         samples.withUnsafeBufferPointer { source.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }

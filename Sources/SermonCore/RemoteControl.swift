@@ -18,6 +18,12 @@ public enum RemoteCommand: Equatable, Sendable {
     case setInsetSource(Int)
     case setCorner(InsetCorner)
     case setInsetSize(InsetSize)
+    /// In decibels.
+    case setSoundLevel(Int)
+    case changeSoundLevel(Int)
+    case mute
+    case unmute
+    case toggleMute
     case ping
 
     public struct ParseError: LocalizedError, Equatable {
@@ -28,7 +34,7 @@ public enum RemoteCommand: Equatable, Sendable {
     private struct Wire: Decodable {
         var cmd: String
         var passcode, title, speaker, scripture, value: String?
-        var source: Int?
+        var source, level: Int?
     }
 
     public static func parse(_ line: Data) throws -> RemoteCommand {
@@ -43,7 +49,16 @@ public enum RemoteCommand: Equatable, Sendable {
             guard let number = wire.source else { throw ParseError(message: "\(wire.cmd) needs a source number") }
             return number
         }
+        func level() throws -> Int {
+            guard let number = wire.level, abs(number) <= 100 else { throw ParseError(message: "\(wire.cmd) needs a level") }
+            return number
+        }
         switch wire.cmd {
+        case "sound_level": return .setSoundLevel(try level())
+        case "sound_change": return .changeSoundLevel(try level())
+        case "mute": return .mute
+        case "unmute": return .unmute
+        case "mute_toggle": return .toggleMute
         case "layout": return .setLayout(try value(LayoutMode.self))
         case "swap_sources": return .swapSources
         case "main_source": return .setMainSource(try source())
@@ -78,6 +93,9 @@ public struct RemoteState: Codable, Equatable, Sendable {
     /// Peak level in dBFS.
     public var audioLevel = -100
     public var audioOK = false
+    /// How much louder or quieter the sound is made, in decibels.
+    public var soundLevel = 0
+    public var soundMuted = false
     /// "none", "warning" or "critical".
     public var alertLevel = "none"
     public var alertText = ""

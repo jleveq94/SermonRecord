@@ -196,8 +196,8 @@ private struct TokenStore: Sendable {
         guard status == errSecSuccess, let found = result as? [CFString: Any],
               let account = found[kSecAttrAccount] as? String, let data = found[kSecValueData] as? Data else {
             throw Failure(errorDescription: status == errSecItemNotFound
-                ? "The saved login for \(source.name) is missing. Disconnect and connect again in Settings > Planning."
-                : "macOS didn't let SermonRecord use the saved login for \(source.name). Choose Check Now in Settings > Planning, then Always Allow.")
+                ? "The saved login for \(source.name) is missing. Disconnect and connect again in Settings > Integrations."
+                : "macOS didn't let SermonRecord use the saved login for \(source.name). Choose Check Now in Settings > Integrations, then Always Allow.")
         }
         return (account, String(decoding: data, as: UTF8.self))
     }

@@ -19,6 +19,9 @@ void sr_fill_uyvy(uint8_t *dst, size_t dst_stride, size_t x, size_t y, size_t wi
 /// Copies a UYVY image into another at the given position. `x` and `width` must be even.
 void sr_place_uyvy(uint8_t *dst, size_t dst_stride, size_t x, size_t y, const uint8_t *src, size_t src_stride, size_t width, size_t height);
 
+/// Takes two channels, numbered from 1, out of interleaved 32-bit sound with `channels` channels, as left and right in the range -1…1.
+void sr_pick_channels(float *dst, const int32_t *src, size_t channels, size_t left, size_t right, size_t frames);
+
 #ifdef __cplusplus
 }
 #endif

@@ -14,6 +14,7 @@ public final class CapturePipeline: @unchecked Sendable {
     private var audioDelay = 0.0
     private var inputs: [UUID: SourceInput] = [:]
     private var recorder: Recorder?
+    private var headphones: HeadphoneMonitor?
     private var waiting = 0
     private var _skippedFrames = 0
     private var _showsSourcePreviews = false
@@ -41,16 +42,19 @@ public final class CapturePipeline: @unchecked Sendable {
         if isMain { queue.async { self.preview.clear() } }
     }
 
-    /// `audioDelay` moves the sound later, or earlier if negative, in seconds. `audioGain` makes it louder, in decibels.
-    public func setScene(_ layout: SceneLayout, audioSource: UUID?, audioDelay: Double = 0, audioGain: Double = 0) {
-        let inputs = lock.withLock { self.layout = layout; self.audioSource = audioSource; self.audioDelay = audioDelay; return self.inputs }
-        for (id, input) in inputs { input.setGain(id == audioSource ? audioGain : 0) }
+    /// `sound` changes only the source whose sound is recorded.
+    public func setScene(_ layout: SceneLayout, audioSource: UUID?, sound: SoundAdjustment = SoundAdjustment()) {
+        let inputs = lock.withLock { self.layout = layout; self.audioSource = audioSource; audioDelay = sound.delay; return self.inputs }
+        for (id, input) in inputs { input.adjust(id == audioSource ? sound : SoundAdjustment()) }
     }
 
     /// The current time on the recording's timeline, which follows the source of the sound.
     public func timelineNow() -> Double {
         hostSeconds() - (lock.withLock { audioSource.flatMap { inputs[$0] } }?.clockLag ?? 0)
     }
+
+    /// Plays the sound as it is recorded, whether or not a recording is running.
+    public func setHeadphones(_ headphones: HeadphoneMonitor?) { lock.withLock { self.headphones = headphones } }
 
     public func setRecorder(_ recorder: Recorder?) { lock.withLock { self.recorder = recorder } }
 
@@ -83,7 +87,9 @@ public final class CapturePipeline: @unchecked Sendable {
     }
 
     func receiveAudio(_ samples: [Float], sampleRate: Double, from id: UUID, time: Double) {
-        let (recorder, delay) = lock.withLock { (id == audioSource ? self.recorder : nil, audioDelay) }
+        let (isUsed, recorder, headphones, delay) = lock.withLock { (id == audioSource, self.recorder, self.headphones, audioDelay) }
+        guard isUsed else { return }
+        headphones?.write(samples, sampleRate: sampleRate)
         recorder?.appendAudio(samples, sampleRate: sampleRate, time: time + delay)
     }
 }

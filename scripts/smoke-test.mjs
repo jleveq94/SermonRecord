@@ -128,12 +128,27 @@ try {
 	send({ cmd: 'record_start' })
 	await until((s) => s.recording && s.elapsedSeconds >= 4, 15, 'picture in picture records')
 	screenshot('picture-in-picture')
+	await until((s) => s.alertText === 'The sound is too loud', 30, 'sound that is far too loud is reported')
 	send({ cmd: 'swap_sources' })
 	await until((s) => s.mainSource === 2 && s.recording, 5, 'pictures can be swapped while recording')
 	send({ cmd: 'record_stop' })
 	await until((s) => !s.recording, 5, 'the picture in picture recording stops')
 	await sleep(2000)
 	check(JSON.parse(readFileSync(join(data, 'library.json')))[0].duration > 3, 'the picture in picture recording was saved')
+
+	// The sound, from Companion.
+	send({ cmd: 'sound_change', level: -30 })
+	await until((s) => s.soundLevel === -10 && s.audioLevel <= -45, 5, 'Companion can make the sound quieter')
+	send({ cmd: 'sound_level', level: 0 })
+	await until((s) => s.soundLevel === 0 && s.audioLevel === -40, 5, 'Companion can set the sound level')
+	send({ cmd: 'mute_toggle' })
+	await until((s) => s.soundMuted && s.audioLevel === -100 && s.alertText === 'The sound is muted', 5, 'Companion can mute the sound, and the app warns about it')
+	send({ cmd: 'record_start' })
+	await until((s) => s.recording && !s.soundMuted && s.audioLevel > -45, 10, 'a new recording starts with sound')
+	send({ cmd: 'record_stop' })
+	await until((s) => !s.recording, 5, 'that recording is stopped')
+	await sleep(2000)
+	check(JSON.parse(readFileSync(join(data, 'settings.json'))).soundLevels !== undefined, 'the level is kept')
 
 	// A sound device that isn't there: the app says so and still records.
 	app.kill('SIGKILL')

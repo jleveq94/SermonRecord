@@ -23,7 +23,16 @@ struct SourceConfig: Codable, Equatable, Identifiable {
     var choice = SourceChoice.none
     /// 0 is automatic.
     var deckLinkMode: UInt32 = 0
+    /// Which channels of the sound in a Blackmagic signal to use, numbered from 1. Without them, 1 and 2.
+    var leftChannel: Int?
+    var rightChannel: Int?
     func label(_ index: Int) -> String { name.isEmpty ? "Source \(index + 1)" : name }
+}
+
+/// Where someone listens to the recorded sound.
+struct Headphones: Codable, Equatable {
+    var uid: String
+    var name: String
 }
 
 /// A sound device on this Mac, used instead of the sound that comes with the video.
@@ -46,6 +55,12 @@ struct AppSettings: Codable, Equatable {
     var soundDevice: SoundDevice?
     /// How much louder or quieter to record, in decibels, for each sound device or source. Those left alone aren't here.
     var soundLevels: [String: Int] = [:]
+    var reducesRumble = false
+    var headphones: Headphones?
+    /// From 0 to 1.
+    var headphoneVolume = 0.5
+    /// Whether trimmed videos and audio files are brought to the same volume.
+    var evensVolume = true
     var scene = SceneLayout()
     var quality = QualityPreset.recommended
     var resolution = ResolutionLimit.source
@@ -90,7 +105,9 @@ struct AppSettings: Codable, Equatable {
         read(.sources, \.sources); read(.scene, \.scene)
         audioSource = try? c.decodeIfPresent(UUID.self, forKey: .audioSource)
         soundDevice = try? c.decodeIfPresent(SoundDevice.self, forKey: .soundDevice)
-        read(.soundLevels, \.soundLevels)
+        read(.soundLevels, \.soundLevels); read(.reducesRumble, \.reducesRumble)
+        headphones = try? c.decodeIfPresent(Headphones.self, forKey: .headphones)
+        read(.headphoneVolume, \.headphoneVolume); read(.evensVolume, \.evensVolume)
         // Version 1.1 had a single source.
         if !c.contains(.sources), let old = try? decoder.container(keyedBy: OldKeys.self) {
             sources[0].choice = (try? old.decode(SourceChoice.self, forKey: .source)) ?? .none

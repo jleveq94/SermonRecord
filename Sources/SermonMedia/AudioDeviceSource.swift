@@ -3,7 +3,7 @@ import CoreAudio
 import Foundation
 import SermonCore
 
-/// A sound input macOS knows about: an audio interface, a microphone or a virtual device such as Dante Virtual Soundcard.
+/// A sound device macOS knows about: an audio interface, a microphone or a virtual device such as Dante Virtual Soundcard.
 public struct AudioDevice: Identifiable, Hashable, Sendable {
     /// Stays the same when the device is unplugged and connected again.
     public let uid: String
@@ -13,7 +13,13 @@ public struct AudioDevice: Identifiable, Hashable, Sendable {
     public var id: String { uid }
 
     public static func inputs() -> [AudioDevice] {
-        allIDs().compactMap(describe)
+        allIDs().compactMap { describe($0, kAudioObjectPropertyScopeInput) }
+    }
+
+    /// Places to listen, such as headphones. Virtual devices are left out: they lead to other apps, and could send the sound round in circles.
+    public static func outputs() -> [AudioDevice] {
+        allIDs().filter { AudioProperty.value($0, kAudioDevicePropertyTransportType, UInt32(0)) != kAudioDeviceTransportTypeVirtual }
+            .compactMap { describe($0, kAudioObjectPropertyScopeOutput) }
     }
 
     static func find(_ uid: String) -> AudioObjectID? {
@@ -30,8 +36,8 @@ public struct AudioDevice: Identifiable, Hashable, Sendable {
         return Array(ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
     }
 
-    private static func describe(_ id: AudioObjectID) -> AudioDevice? {
-        let channels = AudioProperty.inputChannels(id)
+    private static func describe(_ id: AudioObjectID, _ scope: AudioObjectPropertyScope) -> AudioDevice? {
+        let channels = AudioProperty.channels(id, scope)
         guard channels > 0, AudioProperty.value(id, kAudioDevicePropertyIsHidden, UInt32(0)) != 1,
               let uid = AudioProperty.string(id, kAudioDevicePropertyDeviceUID) else { return nil }
         let name = AudioProperty.string(id, kAudioObjectPropertyName) ?? uid
@@ -61,8 +67,8 @@ enum AudioProperty {
         return result?.takeRetainedValue() as String?
     }
 
-    static func inputChannels(_ id: AudioObjectID) -> Int {
-        var address = address(kAudioDevicePropertyStreamConfiguration, kAudioObjectPropertyScopeInput)
+    static func channels(_ id: AudioObjectID, _ scope: AudioObjectPropertyScope) -> Int {
+        var address = address(kAudioDevicePropertyStreamConfiguration, scope)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr, size > 0 else { return 0 }
         let memory = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
@@ -100,7 +106,7 @@ public final class AudioDeviceSource: NSObject, CaptureSource, @unchecked Sendab
 
     public func start(with sink: CaptureSink) throws {
         guard let id = AudioDevice.find(uid) else { throw AudioDeviceError("It isn't connected or isn't running.") }
-        let channels = AudioProperty.inputChannels(id)
+        let channels = AudioProperty.channels(id, kAudioObjectPropertyScopeInput)
         guard max(left, right) <= channels else { throw AudioDeviceError("It has only \(channels) channels. Choose the channels again in Settings.") }
         guard let format = AudioProperty.value(id, kAudioDevicePropertyStreamFormat, AudioStreamBasicDescription(), scope: kAudioObjectPropertyScopeInput),
               format.mFormatID == kAudioFormatLinearPCM, format.mFormatFlags & kAudioFormatFlagIsFloat != 0, format.mBitsPerChannel == 32 else {
