@@ -1,9 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="SermonRecord">
-<rect x="100" y="100" width="824" height="824" rx="185" fill="#1e222a" stroke="#3a414e" stroke-width="6.0"/>
-<circle cx="377.87" cy="512" r="170.87" fill="#f2453d"/>
-<rect x="581.2" y="381" width="56.96" height="262" rx="28.48" fill="#f2f4f7"/>
-<rect x="670.62" y="423.72" width="56.96" height="176.56" rx="28.48" fill="#f2f4f7"/>
-<rect x="760.04" y="466.44" width="56.96" height="91.13" rx="28.48" fill="#f2f4f7"/>
-<rect x="353.95" y="398.09" width="47.84" height="227.82" rx="23.92" fill="#f2f4f7"/>
-<rect x="300.98" y="449.35" width="153.78" height="47.84" rx="23.92" fill="#f2f4f7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<rect x="100" y="100" width="824" height="824" rx="185" fill="#4A1F2B"/>
+<g transform="translate(212 212) scale(2)"><mask id="book" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300"><path fill="#fff" d="M0 0H300V300H0Z"/><path fill="#000" d="M150 240C126 221 90 216 50 223V161C50 156 53 153 58 152C92 147 127 155 150 174C173 155 208 147 242 152C247 153 250 156 250 161V223C210 216 174 221 150 240ZM144 222V186C122 168 94 162 62 165V209C94 205 123 210 144 222ZM156 222C177 210 206 205 238 209V165C206 162 178 168 156 186ZM144 42A6 6 0 0 1 156 42V150A6 6 0 0 1 144 150ZM126 62H174A6 6 0 0 1 174 74H126A6 6 0 0 1 126 62ZM107 105.5A5.5 5.5 0 0 1 118 105.5V132.5A5.5 5.5 0 0 1 107 132.5ZM182 105.5A5.5 5.5 0 0 1 193 105.5V132.5A5.5 5.5 0 0 1 182 132.5ZM80 119.5A5.5 5.5 0 0 1 91 119.5V128.5A5.5 5.5 0 0 1 80 128.5ZM209 119.5A5.5 5.5 0 0 1 220 119.5V128.5A5.5 5.5 0 0 1 209 128.5Z"/></mask><path fill="#F8F2EA" mask="url(#book)" d="M0 150A150 150 0 1 1 300 150A150 150 0 1 1 0 150ZM6 150A144 144 0 1 0 294 150A144 144 0 1 0 6 150ZM15 150A135 135 0 1 1 285 150A135 135 0 1 1 15 150Z"/></g>
 </svg>

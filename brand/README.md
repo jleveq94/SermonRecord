@@ -2,7 +2,7 @@
 
 ![Brand guide](brand-guide.png)
 
-The mark is a record button with a cross, followed by sound bars that step down like a play symbol.
+The mark is a round badge with an open Bible. A cross rises from it, with sound bars on both sides.
 
 | File | Use it for |
 | --- | --- |
@@ -19,15 +19,13 @@ The logos and marks have a see-through background. "On light" is for light backg
 
 | Name | Value | Use |
 | --- | --- | --- |
-| Ink | `#16181D` | Dark background, and text on light |
-| Tile | `#1E222A` | App icon |
-| White | `#F2F4F7` | Bars and text on dark |
-| Record red | `#F2453D` | Record button on dark |
-| Red on light | `#E03A32` | Record button on light |
-| Sky blue | `#4A9EFF` | "Record" on dark |
-| Blue on light | `#1F6FD6` | "Record" on light |
+| Burgundy | `#4A1F2B` | Dark background and app icon, and the badge and "Sermon" on light |
+| Cream | `#F8F2EA` | Light background, and the badge on dark |
+| White | `#FFFFFF` | "Sermon" on dark |
+| Honey | `#E3B27A` | "Record" on dark |
+| Copper | `#96582A` | "Record" on light |
 
-The font is [Montserrat](https://fonts.google.com/specimen/Montserrat): ExtraBold for "Sermon", SemiBold for "Record" and Medium for longer text. The letters in the logo files are shapes, so the font isn't needed to show them.
+The fonts are [Marcellus](https://fonts.google.com/specimen/Marcellus) for "Sermon" and headings, and [Josefin Sans](https://fonts.google.com/specimen/Josefin+Sans) for "Record" and longer text. The letters in the logo files are shapes, so the fonts aren't needed to show them.
 
 ## When the logo changes
 

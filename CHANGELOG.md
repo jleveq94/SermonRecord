@@ -5,7 +5,7 @@ Newest first. Each heading is a version and its title. The release build copies 
 ## v1.7.0: A new logo and app icon
 
 **New**
-- SermonRecord has a new logo and app icon: a red record button with a cross, and sound bars beside it. Look for the dark icon in the Dock and in Applications.
+- SermonRecord has a new logo and app icon: an open Bible with a cross and sound bars, in a round cream badge on burgundy. Look for the burgundy icon in the Dock and in Applications.
 - Companion: a button with the logo that shows Ready, Recording, No video or Offline. Import the new SermonRecord module (1.3.0) to get it. It is under Presets > Status.
 
 **Good to know**
