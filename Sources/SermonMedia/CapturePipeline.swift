@@ -41,9 +41,10 @@ public final class CapturePipeline: @unchecked Sendable {
         if isMain { queue.async { self.preview.clear() } }
     }
 
-    /// `audioDelay` moves the sound later, or earlier if negative, in seconds.
-    public func setScene(_ layout: SceneLayout, audioSource: UUID?, audioDelay: Double = 0) {
-        lock.withLock { self.layout = layout; self.audioSource = audioSource; self.audioDelay = audioDelay }
+    /// `audioDelay` moves the sound later, or earlier if negative, in seconds. `audioGain` makes it louder, in decibels.
+    public func setScene(_ layout: SceneLayout, audioSource: UUID?, audioDelay: Double = 0, audioGain: Double = 0) {
+        let inputs = lock.withLock { self.layout = layout; self.audioSource = audioSource; self.audioDelay = audioDelay; return self.inputs }
+        for (id, input) in inputs { input.setGain(id == audioSource ? audioGain : 0) }
     }
 
     /// The current time on the recording's timeline, which follows the source of the sound.
@@ -81,8 +82,8 @@ public final class CapturePipeline: @unchecked Sendable {
         }
     }
 
-    func receiveAudio(_ samples: UnsafePointer<Float>, frames: Int, sampleRate: Double, from id: UUID, time: Double) {
+    func receiveAudio(_ samples: [Float], sampleRate: Double, from id: UUID, time: Double) {
         let (recorder, delay) = lock.withLock { (id == audioSource ? self.recorder : nil, audioDelay) }
-        recorder?.appendAudio(Array(UnsafeBufferPointer(start: samples, count: frames * 2)), sampleRate: sampleRate, time: time + delay)
+        recorder?.appendAudio(samples, sampleRate: sampleRate, time: time + delay)
     }
 }

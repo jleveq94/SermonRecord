@@ -82,6 +82,58 @@ final class AudioDeviceTests: XCTestCase {
         XCTAssertEqual(quiet, 0.125, accuracy: 0.05, "left channel in the file")
     }
 
+    func testLevelIsRecorded() async throws {
+        let pipeline = CapturePipeline(), id = UUID(), other = UUID()
+        let input = pipeline.addInput(id: id), unheard = pipeline.addInput(id: other)
+        var scene = SceneLayout()
+        scene.main = other
+        pipeline.setScene(scene, audioSource: id, audioGain: 12)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let recorder = Recorder(url: url, quality: .recommended, resolution: .source)
+        pipeline.setRecorder(recorder)
+        try unheard.connect(TestPatternSource(width: 1280, height: 720))
+        let start = hostSeconds()
+        var sent = 0
+        while sent < 4 * 48_000 {
+            // Whatever is due by now, because a busy Mac can be late.
+            let due = Int((hostSeconds() - start) * 48_000)
+            if due > sent {
+                let tone = (sent..<due).flatMap { i -> [Float] in
+                    let v = 0.05 * Float(sin(2 * .pi * 500 * Double(i) / 48_000))
+                    return [v, v / 2]
+                }
+                input.didReceiveAudio(tone, frames: due - sent, sampleRate: 48_000, time: Double(sent) / 48_000)
+                sent = due
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        pipeline.setRecorder(nil)
+        let hasFile = await recorder.finish()
+        XCTAssertTrue(hasFile)
+        unheard.disconnect()
+        let asset = AVURLAsset(url: url)
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        let (right, left) = try peaks(asset, try XCTUnwrap(tracks.first))
+        XCTAssertEqual(left, 0.2, accuracy: 0.03, "12 dB louder in the file")
+        XCTAssertEqual(right, 0.1, accuracy: 0.02)
+
+        // The meters, and only for the sound in use.
+        let quiet = [Float](repeating: 0.05, count: 3200)
+        for (source, expected) in [(input, -14.0), (unheard, -26.0)] {
+            _ = source.readStatus()
+            source.didReceiveAudio(quiet, frames: 1600, sampleRate: 48_000, time: 0)
+            source.didReceiveAudio([Float](repeating: 0.05, count: 96_000), frames: 48_000, sampleRate: 48_000, time: 0.1)
+            _ = source.readStatus()
+            source.didReceiveAudio(quiet, frames: 1600, sampleRate: 48_000, time: 1.1)
+            XCTAssertEqual(Double(source.readStatus().left), expected, accuracy: 0.2)
+        }
+        // Hiss doesn't count as sound, however loud it is made.
+        input.disconnect()
+        input.didReceiveAudio([Float](repeating: 0.0009, count: 3200), frames: 1600, sampleRate: 48_000, time: 0)
+        XCTAssertNil(input.readStatus().lastLoudAudio)
+    }
+
     func testMissingDeviceIsReported() {
         let (_, input) = onePipeline()
         XCTAssertThrowsError(try input.connect(AudioDeviceSource(uid: "not a device", left: 1, right: 2)))

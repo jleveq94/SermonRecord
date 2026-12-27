@@ -44,6 +44,8 @@ struct AppSettings: Codable, Equatable {
     var audioSource: UUID?
     /// Used instead of `audioSource` when set.
     var soundDevice: SoundDevice?
+    /// How much louder or quieter to record, in decibels, for each sound device or source. Those left alone aren't here.
+    var soundLevels: [String: Int] = [:]
     var scene = SceneLayout()
     var quality = QualityPreset.recommended
     var resolution = ResolutionLimit.source
@@ -55,6 +57,13 @@ struct AppSettings: Codable, Equatable {
     var remotePasscode = ""
     var planningCenter = PlanningCenterOptions()
     var churchCommunityBuilder = ChurchCommunityBuilderOptions()
+
+    /// The level of the sound in use.
+    var soundLevel: Int {
+        get { soundLevels[soundKey] ?? 0 }
+        set { soundLevels[soundKey] = newValue == 0 ? nil : min(max(newValue, AudioGain.range.lowerBound), AudioGain.range.upperBound) }
+    }
+    private var soundKey: String { soundDevice?.uid ?? audioSource?.uuidString ?? "" }
 
     init() { repairScene() }
 
@@ -81,6 +90,7 @@ struct AppSettings: Codable, Equatable {
         read(.sources, \.sources); read(.scene, \.scene)
         audioSource = try? c.decodeIfPresent(UUID.self, forKey: .audioSource)
         soundDevice = try? c.decodeIfPresent(SoundDevice.self, forKey: .soundDevice)
+        read(.soundLevels, \.soundLevels)
         // Version 1.1 had a single source.
         if !c.contains(.sources), let old = try? decoder.container(keyedBy: OldKeys.self) {
             sources[0].choice = (try? old.decode(SourceChoice.self, forKey: .source)) ?? .none

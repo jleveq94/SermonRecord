@@ -6,6 +6,7 @@ import SwiftUI
 struct RecordView: View {
     @Environment(AppModel.self) private var model
     @State private var isConfirmingStop = false
+    @State private var isChangingLevel = false
 
     var body: some View {
         @Bindable var model = model
@@ -17,7 +18,21 @@ struct RecordView: View {
                     .overlay(alignment: .topLeading) { if model.hasVideo { badge(model.formatText).padding(10) } }
                     .overlay(alignment: .topTrailing) { if model.isRecording { badge("● REC", .red).padding(10) } }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
-                LevelMeters(left: model.status.left, right: model.status.right)
+                VStack(spacing: 6) {
+                    LevelMeters(left: model.status.left, right: model.status.right)
+                    Button(soundLevelText(model.settings.soundLevel)) { isChangingLevel = true }
+                        .controlSize(.small).monospacedDigit()
+                        .help("Make the recorded sound louder or quieter")
+                        .accessibilityLabel("Change the sound level")
+                        .popover(isPresented: $isChangingLevel, arrowEdge: .leading) {
+                            VStack(alignment: .leading) {
+                                Text("Sound level").font(.headline)
+                                LevelSlider()
+                                Text(LevelSlider.advice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding().frame(width: 320)
+                        }
+                }
             }
             if model.settings.sources.count > 1 { SourceBar() }
             HStack(alignment: .center, spacing: 24) {
@@ -123,6 +138,28 @@ struct IssueBanner: View {
         .foregroundStyle(issue.severity == .critical ? .white : .black)
         .background(issue.severity == .critical ? Color(red: 0.75, green: 0.1, blue: 0.1) : Color(red: 1, green: 0.82, blue: 0.3), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .combine)
+    }
+}
+
+func soundLevelText(_ level: Int) -> String { (level > 0 ? "+" : "") + "\(level) dB" }
+
+/// Makes the recorded sound louder or quieter.
+struct LevelSlider: View {
+    static let advice = "Loud parts should reach yellow, but not stay in red. This changes only the recording, not the sound in the room."
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        HStack {
+            Image(systemName: "speaker.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+            Slider(value: Binding { Double(model.settings.soundLevel) } set: { value in
+                let level = Int(value.rounded())
+                if level != model.settings.soundLevel { model.settings.soundLevel = level }
+            }, in: Double(AudioGain.range.lowerBound)...Double(AudioGain.range.upperBound))
+            .labelsHidden()
+            .accessibilityLabel("Sound level").accessibilityValue(soundLevelText(model.settings.soundLevel))
+            Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(soundLevelText(model.settings.soundLevel)).monospacedDigit().frame(width: 52, alignment: .trailing)
+            Button("Reset") { model.settings.soundLevel = 0 }.disabled(model.settings.soundLevel == 0)
+        }
     }
 }
 

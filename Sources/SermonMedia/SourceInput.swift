@@ -28,6 +28,7 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
     private var clock = SourceClock()
     private var status = Status()
     private var peaks: (Float, Float) = (0, 0)
+    private var gain = AudioGain()
     private var newest: (buffer: CVPixelBuffer, time: Double)?
     private var source: CaptureSource?
 
@@ -61,6 +62,9 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
         }
     }
 
+    /// Makes the sound louder or quieter, in decibels. The meters show the result.
+    func setGain(_ decibels: Double) { lock.withLock { if gain.decibels != decibels { gain.decibels = decibels } } }
+
     var clockLag: Double { lock.withLock { clock.lag } }
 
     /// Reads the status without touching the meters.
@@ -91,12 +95,25 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
 
     public func didReceiveAudio(_ samples: UnsafePointer<Float>, frames: Int, sampleRate: Double, time: Double) {
         let now = hostSeconds()
-        var left: Float = 0, right: Float = 0
-        for i in 0..<frames {
-            left = max(left, abs(samples[i * 2]))
-            right = max(right, abs(samples[i * 2 + 1]))
+        var sound = Array(UnsafeBufferPointer(start: samples, count: frames * 2))
+        func peak() -> (Float, Float) {
+            var left: Float = 0, right: Float = 0
+            for i in 0..<frames {
+                left = max(left, abs(sound[i * 2]))
+                right = max(right, abs(sound[i * 2 + 1]))
+            }
+            return (left, right)
         }
-        let isLoud = max(left, right) > pow(10, Health.silenceLevel / 20)
+        var (left, right) = peak()
+        // Hiss that was made louder is still silence.
+        let isMoreThanHiss = max(left, right) > pow(10, (Health.silenceLevel - 10) / 20)
+        let isChanged = lock.withLock {
+            if gain.isUnchanged { return false }
+            gain.process(&sound, sampleRate: sampleRate)
+            return true
+        }
+        if isChanged { (left, right) = peak() }
+        let isLoud = isMoreThanHiss && max(left, right) > pow(10, Health.silenceLevel / 20)
         let hostTime = lock.withLock {
             peaks = (max(peaks.0, left), max(peaks.1, right))
             status.audioPackets += 1
@@ -104,7 +121,7 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
             if isLoud { status.lastLoudAudio = now }
             return clock.hostTime(source: time, now: now)
         }
-        pipeline?.receiveAudio(samples, frames: frames, sampleRate: sampleRate, from: id, time: hostTime)
+        pipeline?.receiveAudio(sound, sampleRate: sampleRate, from: id, time: hostTime)
     }
 
     public func clockDidRestart() { lock.withLock { clock.reset(); status.clockRestarts += 1 } }

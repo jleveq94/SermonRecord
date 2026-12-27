@@ -2,6 +2,20 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
+## v1.6.0: Sound level control, and one tab for planning
+
+**New**
+- Make the recorded sound louder or quieter, by up to 24 dB. Click the number below the sound meters on the Record tab, or use the slider in Settings > Sound. You can change it during a recording.
+- The meters show the level that is recorded. When you make the sound louder, sudden loud moments are held back so that they don't distort.
+- The level is remembered for each sound source, so switching from the camera to a sound device doesn't change it.
+
+**Improved**
+- Planning Center and Church Community Builder now share one tab in Settings, called Planning. Choose between them at the top. Your connections and choices stay as they were.
+
+**Good to know**
+- The level changes only the recording, not the sound in the room. If the sound is already distorted when it reaches the Mac, turn it down at the sound board instead.
+- Not yet tested with a real sound board or audio interface. Make a short trial recording and listen to it.
+
 ## v1.5.0: Church Community Builder in the app
 
 **New**

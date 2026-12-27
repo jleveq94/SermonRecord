@@ -116,11 +116,13 @@ try {
 	app.kill('SIGKILL')
 	await sleep(1000)
 	state = null
+	settings.soundLevels = { [settings.audioSource]: 20 }
 	settings.sources.push({ id: crypto.randomUUID().toUpperCase(), name: 'Slides', choice: { testPattern: {} }, deckLinkMode: 0 })
 	writeFileSync(join(data, 'settings.json'), JSON.stringify(settings))
 	launch('record')
 	await connect()
 	await until((s) => s.sources.length === 2 && s.sources.every((source) => source.ok), 20, 'two sources are connected')
+	await until((s) => s.audioLevel === -20, 5, 'the quiet part of the sound is recorded 20 dB louder')
 	send({ cmd: 'layout', value: 'pip' })
 	await until((s) => s.layout === 'pip' && s.mainSource === 1 && s.insetSource === 2, 5, 'Companion can turn on picture in picture')
 	send({ cmd: 'record_start' })

@@ -11,12 +11,11 @@ struct SettingsView: View {
             VideoSettings().tabItem { Label("Video", systemImage: "video") }
             SoundSettings().tabItem { Label("Sound", systemImage: "speaker.wave.2") }
             FileSettings().tabItem { Label("Files", systemImage: "folder") }
-            PlanningCenterSettings().tabItem { Label("Planning Center", systemImage: "calendar") }
-            ChurchCommunityBuilderSettings().tabItem { Label("Church Community Builder", systemImage: "building.columns") }
+            PlanningSettings().tabItem { Label("Planning", systemImage: "calendar") }
             RemoteSettings().tabItem { Label("Companion", systemImage: "square.grid.3x3") }
             SupportSettings().tabItem { Label("Support", systemImage: "lifepreserver") }
         }
-        .frame(width: 780) // room for all the tabs
+        .frame(width: 600)
     }
 }
 
@@ -158,8 +157,12 @@ private struct SoundSettings: View {
                      : "For a mono feed, choose the same channel for left and right. If people's lips move after you hear them, make the sound later. If they move before, make it earlier.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("Level") {
+            Section {
                 HStack { Spacer(); LevelMeters(left: model.status.left, right: model.status.right).frame(height: 110); Spacer() }
+                LevelSlider()
+            } header: { Text("Level") } footer: {
+                Text(LevelSlider.advice + " If the sound is already distorted when it arrives, turn it down at the sound board instead. The level is remembered for each sound source.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

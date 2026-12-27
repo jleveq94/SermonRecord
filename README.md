@@ -19,7 +19,7 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 ## Set up once
 
 - **SermonRecord > Settings > Video**: choose the source, size and quality, and turn on **Open SermonRecord when this Mac starts**.
-- **Settings > Sound**: keep the sound that comes with the video, or choose a sound device on the Mac, such as Dante Virtual Soundcard or an audio interface, and its channels. macOS then asks for permission to use the microphone, and may ask again after an update. Clap in front of the camera to check that sound and picture match, and adjust **Sound timing** if they don't.
+- **Settings > Sound**: keep the sound that comes with the video, or choose a sound device on the Mac, such as Dante Virtual Soundcard or an audio interface, and its channels. macOS then asks for permission to use the microphone, and may ask again after an update. Clap in front of the camera to check that sound and picture match, and adjust **Sound timing** if they don't. Then set the **Level** while people speak and sing: loud parts should reach yellow, but not stay in red.
 - **Settings > Files**: choose where recordings go and, if you like, a backup folder.
 - **Schedule** tab: add your weekly services.
 
@@ -29,7 +29,7 @@ The Mac must be switched on, logged in and running the app. SermonRecord keeps i
 
 SermonRecord can read [Planning Center Services](https://www.planningcenter.com/services) to record at the planned service times and to fill in the sermon title, speaker and scripture. It never changes anything in Planning Center.
 
-1. In **Settings > Planning Center**, open the link and create a Personal Access Token. The token gives the same access as signing in, so use an account that can only view plans.
+1. In **Settings > Planning**, choose **Planning Center**, open the link and create a Personal Access Token. The token gives the same access as signing in, so use an account that can only view plans.
 2. Copy the **Client ID** and **Secret** into SermonRecord and choose **Connect**. They are kept in the Mac's keychain. macOS may ask for permission to use them after an update: choose **Always Allow**.
 3. Choose your service types, and how many minutes early to start and late to stop.
 4. Choose where your church writes the sermon title: the title of the plan, or an item in the order of service such as "Sermon: The Title". The speaker is whoever is scheduled in a team position such as **Speaker**.
@@ -46,7 +46,7 @@ Good to know:
 SermonRecord can also read the public calendar of Church Community Builder (Pushpay ChMS), to record at the times of the events you choose. It never changes anything there.
 
 1. In Church Community Builder, an administrator opens **Settings > API** and creates an API user for SermonRecord. On its **Services** tab, tick only `public_calendar_listing`.
-2. In **Settings > Church Community Builder**, enter your church address and that API user, and choose **Connect**. They are kept in the Mac's keychain.
+2. In **Settings > Planning**, choose **Church Community Builder**, enter your church address and that API user, and choose **Connect**. They are kept in the Mac's keychain.
 3. Choose the events that take place in this room, and how many minutes early to start and late to stop.
 4. To fill in the sermon details, write them in the event's description, each on its own line: "Sermon: The Title", "Speaker: The Name" and "Scripture: John 3:16". You can also use the event's name as the title.
 
@@ -60,7 +60,7 @@ The separate Companion module below isn't needed for this. It shows events on bu
 
 ## Each week
 
-- **Record** tab: type the title and speaker. Recording starts and stops by itself, or use the big button.
+- **Record** tab: type the title and speaker. Recording starts and stops by itself, or use the big button. If the sound is too quiet or too loud, click the number below the sound meters.
 - **Recordings** tab: choose **Trim**, press **Start Here** and **End Here**, and save. The full recording is always kept.
 - **Schedule** tab: skip or change a single date, or add a special service.
 

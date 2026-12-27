@@ -148,6 +148,12 @@ final class AppModel {
             settings = repaired // runs this again with the repaired settings
             return
         }
+        var levelOnly = old
+        levelOnly.soundLevels = settings.soundLevels
+        if levelOnly == settings { // often, while someone moves the slider
+            log.write("sound", "Level \(settings.soundLevel) dB")
+            return syncInputs()
+        }
         log.write("settings", describe(settings))
         syncInputs()
         if settings.backupPath != old.backupPath {
@@ -313,7 +319,7 @@ final class AppModel {
         }
         syncSoundDevice()
         pipeline.setScene(settings.scene, audioSource: settings.soundDevice == nil ? settings.audioSource : soundID,
-                          audioDelay: Double(settings.soundDevice?.delayMilliseconds ?? 0) / 1000)
+                          audioDelay: Double(settings.soundDevice?.delayMilliseconds ?? 0) / 1000, audioGain: Double(settings.soundLevel))
         pipeline.showsSourcePreviews = settings.sources.count > 1
     }
 
