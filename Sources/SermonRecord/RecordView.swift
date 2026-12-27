@@ -27,7 +27,7 @@ struct RecordView: View {
                         .accessibilityLabel("Change the sound level")
                         .popover(isPresented: $isChangingLevel, arrowEdge: .leading) {
                             VStack(alignment: .leading) {
-                                Text("Sound level").font(.headline)
+                                Text("Sound level").font(Brand.title(18))
                                 LevelSlider()
                                 Text(LevelSlider.advice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 Toggle("Mute the recording", isOn: Binding { model.isMuted } set: { model.setMuted($0) })
@@ -42,7 +42,10 @@ struct RecordView: View {
             HStack(alignment: .center, spacing: 24) {
                 recordButton
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(headline).font(.title.weight(.semibold)).monospacedDigit()
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(headline).font(Brand.title(28))
+                        if isRunning { Text(clockText(model.elapsed)).font(.system(size: 25, weight: .medium)).monospacedDigit() }
+                    }
                     Text(subline).font(.title3).foregroundStyle(.secondary).monospacedDigit().minimumScaleFactor(0.7)
                 }
                 .lineLimit(1)
@@ -53,18 +56,17 @@ struct RecordView: View {
                 }
             }
             HStack {
-                TextField("Sermon title", text: $model.draft.title)
-                TextField("Speaker", text: $model.draft.speaker).frame(maxWidth: 220)
-                TextField("Scripture", text: $model.draft.scripture).frame(maxWidth: 180)
+                BrandField("Sermon title", text: $model.draft.title)
+                BrandField("Speaker", text: $model.draft.speaker).frame(maxWidth: 220)
+                BrandField("Scripture", text: $model.draft.scripture).frame(maxWidth: 180)
             }
-            .textFieldStyle(.roundedBorder).controlSize(.large)
             if !model.fillingSources.isEmpty {
                 Text("Filled in from \(model.fillingSources.map(\.name).joined(separator: " and ")). You can type over it.").font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     .opacity(isFilledIn ? 1 : 0).accessibilityHidden(!isFilledIn)
             }
         }
-        .padding()
+        .padding(20)
     }
 
     private var isFilledIn: Bool {
@@ -93,12 +95,17 @@ struct RecordView: View {
                 do { try model.startRecording() } catch { model.errorMessage = error.localizedDescription }
             }
         } label: {
-            Label(model.isFinishing ? "Saving…" : model.isRecording ? "Stop" : "Record",
-                  systemImage: model.isRecording ? "stop.fill" : "record.circle")
-                .font(.title.bold()).foregroundStyle(.white).frame(width: 190, height: 68)
-                .background(model.isRecording ? Color(white: 0.25) : .red, in: RoundedRectangle(cornerRadius: 14))
+            HStack(spacing: 12) {
+                if model.isRecording {
+                    RoundedRectangle(cornerRadius: 3).fill(Brand.ink).frame(width: 18, height: 18)
+                } else {
+                    Circle().fill(Color(red: 0.93, green: 0.23, blue: 0.2)).padding(4).overlay { Circle().strokeBorder(Brand.cream, lineWidth: 2) }.frame(width: 26, height: 26)
+                }
+                Text(buttonTitle.uppercased()).padding(.top, 4) // these capitals sit high on their line
+            }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RecordButtonStyle(isRecording: model.isRecording))
+        .accessibilityLabel(buttonTitle)
         .disabled(model.isFinishing || (!model.isRecording && !model.hasSource))
         .opacity(model.isFinishing || (!model.isRecording && !model.hasSource) ? 0.5 : 1)
         .confirmationDialog("Stop recording?", isPresented: $isConfirmingStop) {
@@ -109,9 +116,13 @@ struct RecordView: View {
         }
     }
 
+    private var buttonTitle: String { model.isFinishing ? "Saving…" : model.isRecording ? "Stop" : "Record" }
+
+    private var isRunning: Bool { model.isRecording && !model.isFinishing && model.recorderStats.hasStarted }
+
     private var headline: String {
         if model.isFinishing { return "Saving the recording…" }
-        if model.isRecording { return model.recorderStats.hasStarted ? "Recording  \(clockText(model.elapsed))" : "Waiting for video…" }
+        if model.isRecording { return model.recorderStats.hasStarted ? "Recording" : "Waiting for video…" }
         return model.hasVideo ? "Ready" : "Not ready"
     }
 
@@ -129,25 +140,24 @@ struct RecordView: View {
 /// The current warnings. Each can be folded down to its title, to see the picture behind it.
 struct WarningsOverlay: View {
     let issues: [HealthIssue]
-    @State private var folded: Set<String> = []
+    @Environment(AppModel.self) private var model
     var body: some View {
+        let folded = model.foldedIssues
         VStack(alignment: .leading, spacing: 8) {
             ForEach(issues) { issue in
                 if folded.contains(issue.title) {
-                    Button { folded.remove(issue.title) } label: {
+                    Button { model.foldedIssues.remove(issue.title) } label: {
                         Label(issue.title, systemImage: "exclamationmark.triangle.fill").font(.callout.bold()).lineLimit(1)
                             .padding(.horizontal, 10).padding(.vertical, 4)
                             .foregroundStyle(issue.foreground).background(issue.background, in: Capsule())
                     }
                     .buttonStyle(.plain).help("Show the whole message")
                 } else {
-                    IssueBanner(issue: issue) { folded.insert(issue.title) }
+                    IssueBanner(issue: issue) { model.foldedIssues.insert(issue.title) }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // A problem that comes back is shown in full again.
-        .onChange(of: issues.map(\.title)) { _, titles in folded.formIntersection(titles) }
     }
 }
 
@@ -191,7 +201,7 @@ struct SoundLevelLabel: View {
         ZStack {
             Text(soundLevelText(AudioGain.range.upperBound)).hidden()
             Text("Muted").hidden()
-            Text(isMuted ? "Muted" : soundLevelText(level)).foregroundStyle(isMuted ? Color.red : Color.primary)
+            Text(isMuted ? "Muted" : soundLevelText(level)).foregroundStyle(isMuted ? Color.red : Brand.ink)
         }
         .monospacedDigit().lineLimit(1).fixedSize()
     }
@@ -270,7 +280,7 @@ struct LevelMeters: View {
         GeometryReader { area in
             let share = CGFloat(min(max((level + 60) / 60, 0), 1))
             ZStack(alignment: .bottom) {
-                Color.secondary.opacity(0.2)
+                Brand.ink.opacity(0.13)
                 LinearGradient(stops: [.init(color: .green, location: 0), .init(color: .green, location: 0.7), .init(color: .yellow, location: 0.85), .init(color: .red, location: 1)],
                                startPoint: .bottom, endPoint: .top)
                     .mask(alignment: .bottom) { Rectangle().frame(height: area.size.height * share) }

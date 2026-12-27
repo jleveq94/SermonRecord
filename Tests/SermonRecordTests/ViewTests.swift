@@ -70,4 +70,81 @@ import XCTest
             window.close()
         }
     }
+
+    /// The picture is one layer that moves between views, so it must still be there after another tab was open.
+    func testPictureReturnsAfterAnotherTab() throws {
+        try withTestData { model in
+            let host = NSHostingView(rootView: AnyView(Screen(tab: "record").environment(model)))
+            let window = show(host, CGSize(width: 1040, height: 700))
+            defer { window.close() }
+            func hasPicture() -> Bool {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+                func find(_ view: NSView) -> Bool { view.layer === model.pipeline.preview.layer || view.subviews.contains(where: find) }
+                return find(host) && model.pipeline.preview.layer.superlayer != nil
+            }
+            XCTAssertTrue(hasPicture())
+            for tab in ["library", "schedule"] {
+                host.rootView = AnyView(Screen(tab: tab).environment(model))
+                XCTAssertFalse(hasPicture(), tab)
+                host.rootView = AnyView(Screen(tab: "record").environment(model))
+                XCTAssertTrue(hasPicture(), "after \(tab)")
+            }
+        }
+    }
+
+    /// Draws screens that the smoke test can't open, in light and dark. The build keeps the pictures.
+    func testDrawsInLightAndDark() throws {
+        let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for name in ["Marcellus-Regular", "JosefinSans-SemiBold"] {
+            CTFontManagerRegisterFontsForURL(project.appendingPathComponent("Resources/Fonts/\(name).ttf") as CFURL, .process, nil)
+            XCTAssertNotNil(NSFont(name: name, size: 20), "the font \(name) has the name that the app uses")
+        }
+        let folder = project.appendingPathComponent("build/screenshots")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try withTestData { model in
+            var recording = Recording(startedAt: Date(), serviceName: "Sunday Service", details: SermonDetails(), folderPath: folder.path, baseName: "None")
+            recording.details.title = "The Good Shepherd"
+            recording.details.speaker = "Guest Speaker"
+            recording.duration = 3600
+            let screens: [(String, CGSize, AnyView)] = [
+                ("window", CGSize(width: 1040, height: 760), AnyView(ContentView())),
+                ("trim", CGSize(width: 900, height: 660), AnyView(TrimView(recording: recording))),
+                ("details", CGSize(width: 440, height: 260), AnyView(DetailsEditor(recording: recording))),
+                ("integrations", CGSize(width: 600, height: 560), AnyView(IntegrationsSettings().branded())),
+            ]
+            for (name, size, view) in screens {
+                var brightness: [CGFloat] = []
+                for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                    let host = NSHostingView(rootView: view.environment(model))
+                    let window = show(host, size, appearance)
+                    defer { window.close() }
+                    let image = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: image)
+                    try image.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name)-\(appearance == .aqua ? "light" : "dark").png"))
+                    // The page's own color, near the bottom left corner.
+                    brightness.append(try XCTUnwrap(image.colorAt(x: 6, y: image.pixelsHigh - 6)?.usingColorSpace(.sRGB)).brightnessComponent)
+                }
+                XCTAssertGreaterThan(brightness[0], 0.8, "\(name) in light")
+                XCTAssertLessThan(brightness[1], 0.3, "\(name) in dark")
+            }
+        }
+    }
+
+    private func show(_ host: NSView, _ size: CGSize, _ appearance: NSAppearance.Name = .aqua) -> NSWindow {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: appearance)
+        window.contentView = host
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        host.layoutSubtreeIfNeeded()
+        return window
+    }
+
+    private func withTestData(_ body: (AppModel) throws -> Void) throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        // Only the first use of the model reads this.
+        if getenv("SERMONRECORD_DATA") == nil { setenv("SERMONRECORD_DATA", folder.path, 1) }
+        _ = NSApplication.shared
+        try body(AppModel.shared)
+    }
 }

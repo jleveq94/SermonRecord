@@ -16,6 +16,7 @@ struct SettingsView: View {
             SupportSettings().tabItem { Label("Support", systemImage: "lifepreserver") }
         }
         .frame(width: 600)
+        .branded()
     }
 }
 

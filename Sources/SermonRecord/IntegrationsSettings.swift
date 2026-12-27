@@ -18,7 +18,7 @@ struct IntegrationsSettings: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Which service does your church use?").font(.headline)
+            Text("Which service does your church use?").font(Brand.title(18))
             Picker("Service", selection: Binding { source } set: { chosen = $0 }) {
                 ForEach(PlanSource.allCases, id: \.self) { Text($0.name + (isConnected($0) ? " ✓" : "")).tag($0) }
             }

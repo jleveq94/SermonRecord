@@ -69,7 +69,12 @@ final class AppModel {
     /// Why nothing can be heard on the headphones.
     private(set) var headphoneProblem: String?
     /// Set by `checkHealth`, and by tests.
-    var issues: [HealthIssue] = []
+    var issues: [HealthIssue] = [] {
+        // A problem that comes back is shown in full again.
+        didSet { foldedIssues.formIntersection(issues.map(\.title)) }
+    }
+    /// The titles of the warnings that are folded down on the Record tab.
+    var foldedIssues: Set<String> = []
     private(set) var now = Date()
     private(set) var recorderStats = Recorder.Stats()
     private(set) var current: Recording?

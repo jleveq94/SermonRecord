@@ -27,7 +27,7 @@ struct TrimView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("Find where the video should begin and press “Start Here”. Then find the end and press “End Here”.").font(.title3)
+            Text("Find where the video should begin and press “Start Here”. Then find the end and press “End Here”.").font(Brand.title(18))
             PlayerView(player: player).clipShape(RoundedRectangle(cornerRadius: 8)).frame(minHeight: 300)
             TrimBar(duration: duration, start: $start, end: $end, position: position, thumbnails: thumbnails) { seek($0) }
                 .frame(height: 64)
@@ -58,12 +58,13 @@ struct TrimView: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save Trimmed Video") { model.saveTrim(recording.id, start: start, end: end); dismiss() }
-                    .buttonStyle(.borderedProminent).disabled(end - start < 1)
+                    .buttonStyle(BrandButtonStyle(isMain: true)).disabled(end - start < 1)
             }
         }
         .controlSize(.large)
         .padding(20)
         .frame(minWidth: 860, minHeight: 640)
+        .branded()
         .task { await prepare() }
         .onDisappear {
             player.pause()
@@ -145,7 +146,7 @@ struct TrimBar: View {
                 .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("bar")).onChanged { onSeek(time($0.location.x)) })
                 Rectangle().fill(.black.opacity(0.6)).frame(width: x(start) - handle).offset(x: handle).allowsHitTesting(false)
                 Rectangle().fill(.black.opacity(0.6)).frame(width: handle + width - x(end)).offset(x: x(end)).allowsHitTesting(false)
-                Rectangle().strokeBorder(.yellow, lineWidth: 3).frame(width: max(x(end) - x(start), 0)).offset(x: x(start)).allowsHitTesting(false)
+                Rectangle().strokeBorder(Brand.honey, lineWidth: 3).frame(width: max(x(end) - x(start), 0)).offset(x: x(start)).allowsHitTesting(false)
                 grip("chevron.compact.left").offset(x: x(start) - handle)
                     .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("bar")).onChanged {
                         start = min(time($0.location.x + handle / 2), end - 1); onSeek(start)
@@ -161,8 +162,8 @@ struct TrimBar: View {
     }
 
     private func grip(_ symbol: String) -> some View {
-        RoundedRectangle(cornerRadius: 4).fill(.yellow).frame(width: handle)
-            .overlay { Image(systemName: symbol).foregroundStyle(.black) }
+        RoundedRectangle(cornerRadius: 4).fill(Brand.honey).frame(width: handle)
+            .overlay { Image(systemName: symbol).foregroundStyle(Brand.burgundy) }
     }
 }
 

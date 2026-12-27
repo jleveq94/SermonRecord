@@ -22,6 +22,10 @@ cp Resources/Info.plist "$app/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "${BUILD_NUMBER:-1}" "$app/Contents/Info.plist"
 cp THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
+cp -R Resources/Fonts "$app/Contents/Resources/"
+xcrun actool Resources/Assets.xcassets --compile "$app/Contents/Resources" --platform macosx --minimum-deployment-target 14.0 \
+  --accent-color AccentColor --output-partial-info-plist "$(mktemp -d)/assets.plist" >/dev/null
+[[ -f "$app/Contents/Resources/Assets.car" ]] || { echo "error: the accent color is missing"; exit 1; }
 iconset=$(mktemp -d)/AppIcon.iconset
 mkdir -p "$iconset"
 for size in 16 32 128 256 512; do

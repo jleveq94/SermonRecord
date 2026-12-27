@@ -27,6 +27,10 @@ The logos and marks have a see-through background. "On light" is for light backg
 
 The fonts are [Marcellus](https://fonts.google.com/specimen/Marcellus) for "Sermon" and headings, and [Josefin Sans](https://fonts.google.com/specimen/Josefin+Sans) for "Record" and longer text. The letters in the logo files are shapes, so the fonts aren't needed to show them.
 
+## In the app
+
+The app uses these colors and fonts through `Sources/SermonRecord/Theme.swift`, with darker pages when the Mac is in dark mode. Red, yellow and green are kept for recording, warnings and sound levels.
+
 ## When the logo changes
 
-`Resources/AppIcon.png` is a copy of `app-icon.png`. The Companion module has its own small copies in `companion-module/src/logo.js` and `companion-module/companion/logo.png`.
+`Resources/AppIcon.png` is a copy of `app-icon.png`. The Companion module has its own small copies in `companion-module/src/logo.js` and `companion-module/companion/logo.png`. The app draws its own badge in `Theme.swift`, and the installer's background is in `installer`.

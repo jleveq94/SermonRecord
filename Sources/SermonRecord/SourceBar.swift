@@ -48,7 +48,7 @@ struct SourceBar: View {
                 }
                 .frame(width: 128, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(isMain ? Color.red : isInset ? Color.yellow : Color.clear, lineWidth: 3) }
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(isMain ? Brand.accent : isInset ? Brand.honey : Color.clear, lineWidth: 3) }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -57,9 +57,9 @@ struct SourceBar: View {
             Text(config.label(index)).font(.caption).lineLimit(1)
             Group {
                 if isMain {
-                    Text(isSide ? "Left" : "Main").font(.caption.bold()).foregroundStyle(.red)
+                    Text(isSide ? "Left" : "Main").font(.caption.bold()).foregroundStyle(Brand.accent)
                 } else if isInset {
-                    Text(isSide ? "Right" : "Small picture").font(.caption.bold()).foregroundStyle(.orange)
+                    Text(isSide ? "Right" : "Small picture").font(.caption.bold()).foregroundStyle(Brand.highlight)
                 } else if scene.mode != .single {
                     Button(isSide ? "Use on Right" : "Use as Small") { model.changeScene { $0.setInset(config.id) } }.controlSize(.small)
                 }

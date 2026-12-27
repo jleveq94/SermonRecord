@@ -2,15 +2,20 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
-## v1.7.0: A new logo and app icon
+## v1.7.0: A new logo, and a new look to match
 
 **New**
+- The whole app now looks like its new logo: a burgundy bar at the top with the logo and the tabs, warm cream pages, and the logo's lettering in the headings. If your Mac uses dark mode, the pages are dark burgundy instead.
 - SermonRecord has a new logo and app icon: an open Bible with a cross and sound bars, in a round cream badge on burgundy. Look for the burgundy icon in the Dock and in Applications.
 - Companion: a button with the logo that shows Ready, Recording, No video or Offline. Import the new SermonRecord module (1.3.0) to get it. It is under Presets > Status.
 
 **Good to know**
-- Nothing else in the app has changed, and your buttons in Companion keep working without the new module.
+- Everything is where it was and works the same way. The Record, Recordings and Schedule tabs are now at the top right of the window.
+- The Record button is now burgundy with a red dot, and Stop is light with a dark edge. The red REC label, the colors of the sound meters and the warnings are as they were.
+- The installer window has the new colors too.
+- Your recordings, settings and schedule stay as they were, and your buttons in Companion keep working without the new module.
 - After you update, the Mac may show the old icon for a while. Restarting the Mac usually helps.
+- The new look has been checked in test pictures, but not yet by anyone using it during a service.
 - The logo button has not yet been tested in Companion or on a real Stream Deck.
 
 ## v1.6.1: The picture keeps its size

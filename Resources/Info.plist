@@ -6,6 +6,8 @@
 	<key>CFBundleDisplayName</key><string>SermonRecord</string>
 	<key>CFBundleIdentifier</key><string>org.sermonrecord.app</string>
 	<key>CFBundleExecutable</key><string>SermonRecord</string>
+	<key>ATSApplicationFontsPath</key><string>Fonts</string>
+	<key>NSAccentColorName</key><string>AccentColor</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

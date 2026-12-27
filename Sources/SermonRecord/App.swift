@@ -9,6 +9,7 @@ struct SermonRecordApp: App {
         Window("SermonRecord", id: "main") {
             ContentView().environment(AppModel.shared).frame(minWidth: 860, minHeight: 620)
         }
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1040, height: 760)
         .commands {
             CommandGroup(replacing: .help) {
@@ -52,19 +53,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab = ProcessInfo.processInfo.environment["SERMONRECORD_TAB"] ?? "record"
+    @Environment(\.openSettings) private var openSettings
+    @State private var tab = "record"
+    private static let firstTab = ProcessInfo.processInfo.environment["SERMONRECORD_TAB"] // for the tests
 
     var body: some View {
-        @Bindable var model = model
-        TabView(selection: $tab) {
-            RecordView().tabItem { Text("Record") }.tag("record")
-            LibraryView().tabItem { Text("Recordings") }.tag("library")
-            ScheduleView().tabItem { Text("Schedule") }.tag("schedule")
+        VStack(spacing: 0) {
+            HeaderBar(tab: $tab)
+            Screen(tab: tab).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding()
+        .ignoresSafeArea(edges: .top)
+        .branded()
+        .onAppear {
+            if Self.firstTab == "settings" { openSettings() } else if let first = Self.firstTab { tab = first }
+        }
         .alert("SermonRecord", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
         } message: { Text(model.errorMessage ?? "") }
+    }
+}
+
+struct Screen: View {
+    let tab: String
+    var body: some View {
+        switch tab {
+        case "library": LibraryView()
+        case "schedule": ScheduleView()
+        default: RecordView()
+        }
     }
 }
 

@@ -17,15 +17,16 @@ struct ScheduleView: View {
                     ForEach(model.schedule.weekly.sorted { ($0.weekday, $0.start) < ($1.weekday, $1.start) }) { service in
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(service.name).font(.headline)
+                                Text(service.name).font(Brand.title(17))
                                 Text("\(Calendar.current.weekdaySymbols[service.weekday - 1]), \(timeText(service.start)) to \(timeText(service.end))").foregroundStyle(.secondary)
                             }
                             Spacer()
                             if !service.isEnabled { Text("Off").foregroundStyle(.secondary) }
                             Button("Edit…") { editingService = service }
-                        }.padding(.vertical, 4)
+                        }.padding(.vertical, 6).listRowSeparatorTint(Brand.line)
                     }
                 }
+                .listStyle(.inset).padding(.vertical, 4).card()
                 .overlay { if model.schedule.weekly.isEmpty { Text("Add your weekly services here.").foregroundStyle(.secondary) } }
             }
             VStack(alignment: .leading, spacing: 10) {
@@ -35,10 +36,11 @@ struct ScheduleView: View {
                     }
                 }
                 List(upcoming) { row($0) }
+                    .listStyle(.inset).padding(.vertical, 4).card()
                     .overlay { if upcoming.isEmpty { Text("Nothing scheduled.").foregroundStyle(.secondary) } }
             }
         }
-        .padding()
+        .padding(20)
         .sheet(item: $editingService) { service in ServiceEditor(service: service) }
         .sheet(item: $editingSpecial) { special in SpecialEditor(special: special) }
         .sheet(item: $changing) { occurrence in ChangeEditor(occurrence: occurrence) }
@@ -49,13 +51,13 @@ struct ScheduleView: View {
     }
 
     private func heading(_ title: String, @ViewBuilder button: () -> some View) -> some View {
-        HStack { Text(title).font(.title2.bold()); Spacer(); button() }
+        HStack { Text(title).font(Brand.title(24)); Spacer(); button() }
     }
 
     private func row(_ occurrence: Occurrence) -> some View {
         HStack {
             VStack(alignment: .leading) {
-                Text(occurrence.start.formatted(.dateTime.weekday(.wide).month().day())).font(.headline).strikethrough(occurrence.isSkipped)
+                Text(occurrence.start.formatted(.dateTime.weekday(.wide).month().day())).font(Brand.title(17)).strikethrough(occurrence.isSkipped)
                 Text("\(occurrence.name), \(occurrence.start.formatted(date: .omitted, time: .shortened)) to \(occurrence.end.formatted(date: .omitted, time: .shortened))")
                     .foregroundStyle(.secondary).strikethrough(occurrence.isSkipped)
                 let details = model.plannedDetails(of: occurrence)
@@ -68,14 +70,14 @@ struct ScheduleView: View {
             if occurrence.isSpecial {
                 Button("Edit…") { editingSpecial = model.schedule.specials.first { $0.id == occurrence.serviceID } }
             } else if occurrence.isSkipped {
-                Text("Skipped").foregroundStyle(.orange)
+                Text("Skipped").foregroundStyle(Brand.highlight)
                 Button("Don't Skip") { model.setSkipped(false, occurrence) }
             } else {
-                if occurrence.isChanged { Text("Changed").foregroundStyle(.orange) }
+                if occurrence.isChanged { Text("Changed").foregroundStyle(Brand.highlight) }
                 Button("Change…") { changing = occurrence }
                 Button("Skip") { model.setSkipped(true, occurrence) }
             }
-        }.padding(.vertical, 4)
+        }.padding(.vertical, 6).listRowSeparatorTint(Brand.line)
     }
 }
 
@@ -107,7 +109,7 @@ private struct EditorSheet<Fields: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title).font(.title2.bold())
+            Text(title).font(Brand.title(24))
             Form { fields }
             if start == end { Text("Choose a stop time that differs from the start time.").foregroundStyle(.red) }
             else if end < start { Text("This runs past midnight and stops the next day.").foregroundStyle(.secondary) }
@@ -115,10 +117,10 @@ private struct EditorSheet<Fields: View>: View {
                 if let onDelete { Button(deleteTitle, role: .destructive) { onDelete(); dismiss() } }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") { onSave(); dismiss() }.keyboardShortcut(.defaultAction).disabled(start == end)
+                Button("Save") { onSave(); dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(BrandButtonStyle(isMain: true)).disabled(start == end)
             }
         }
-        .controlSize(.large).padding(20).frame(width: 460)
+        .controlSize(.large).padding(20).frame(width: 460).branded()
     }
 }
 

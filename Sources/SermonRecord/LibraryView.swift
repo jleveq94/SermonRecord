@@ -19,7 +19,7 @@ struct LibraryView: View {
                     Spacer()
                     Button("Move to Trash…") { isCleaning = true }
                 }
-                .padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                .padding(12).card()
                 .confirmationDialog("Move \(old.count) old recordings to the Trash?", isPresented: $isCleaning) {
                     Button("Move to Trash", role: .destructive) { model.moveToTrash(old.map(\.id)) }
                 } message: { Text(old.prefix(8).map(\.baseName).joined(separator: "\n") + (old.count > 8 ? "\n…and \(old.count - 8) more" : "")) }
@@ -27,10 +27,10 @@ struct LibraryView: View {
             if model.recordings.isEmpty {
                 ContentUnavailableView("No recordings yet", systemImage: "film", description: Text("Finished recordings appear here, ready to trim."))
             } else {
-                List(model.recordings) { row($0) }.listStyle(.inset(alternatesRowBackgrounds: true))
+                List(model.recordings) { row($0) }.listStyle(.inset).padding(.vertical, 4).card()
             }
         }
-        .padding()
+        .padding(20)
         .sheet(item: $trimming) { TrimView(recording: $0) }
         .sheet(item: $editing) { DetailsEditor(recording: $0) }
         .confirmationDialog("Move this recording to the Trash?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { recording in
@@ -41,7 +41,7 @@ struct LibraryView: View {
     private func row(_ recording: Recording) -> some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(recording.details.title.isEmpty ? (recording.serviceName.isEmpty ? "Recording" : recording.serviceName) : recording.details.title).font(.headline)
+                Text(recording.details.title.isEmpty ? (recording.serviceName.isEmpty ? "Recording" : recording.serviceName) : recording.details.title).font(Brand.title(18))
                 Text([recording.startedAt.formatted(date: .abbreviated, time: .shortened), clockText(recording.duration), recording.details.speaker, recording.details.scripture]
                     .filter { !$0.isEmpty }.joined(separator: "  ·  ")).foregroundStyle(.secondary)
                 HStack(spacing: 10) {
@@ -62,7 +62,7 @@ struct LibraryView: View {
                     if job.progress >= 0 { ProgressView(value: min(job.progress, 1)).frame(width: 160) } else { ProgressView().controlSize(.small) }
                 }
             } else {
-                Button("Trim…") { trimming = recording }.buttonStyle(.borderedProminent)
+                Button("Trim…") { trimming = recording }.buttonStyle(BrandButtonStyle(isMain: true))
                 Button("Save Audio") { model.saveAudio(recording.id) }
                 Menu("More") {
                     Button("Title and Speaker…") { editing = recording }
@@ -73,7 +73,8 @@ struct LibraryView: View {
             }
         }
         .controlSize(.large)
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
+        .listRowSeparatorTint(Brand.line)
     }
 }
 
@@ -91,7 +92,7 @@ struct DetailsEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Title and Speaker").font(.title2.bold())
+            Text("Title and Speaker").font(Brand.title(24))
             Form {
                 TextField("Title", text: $details.title)
                 TextField("Speaker", text: $details.speaker)
@@ -108,10 +109,10 @@ struct DetailsEditor: View {
                 Button("Save") {
                     do { try model.rename(recording.id, details: details) } catch { model.errorMessage = error.localizedDescription }
                     dismiss()
-                }.keyboardShortcut(.defaultAction)
+                }.keyboardShortcut(.defaultAction).buttonStyle(BrandButtonStyle(isMain: true))
             }
         }
-        .padding(20).frame(width: 440)
+        .padding(20).frame(width: 440).branded()
     }
 
     private func lookUp() {
