@@ -20,10 +20,8 @@ struct RecordView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(spacing: 6) {
                     LevelMeters(left: model.status.left, right: model.status.right)
-                    Button { isChangingLevel = true } label: {
-                        Text(model.isMuted ? "Muted" : soundLevelText(model.settings.soundLevel)).foregroundStyle(model.isMuted ? Color.red : Color.primary)
-                    }
-                        .controlSize(.small).monospacedDigit()
+                    Button { isChangingLevel = true } label: { SoundLevelLabel(level: model.settings.soundLevel, isMuted: model.isMuted) }
+                        .controlSize(.small)
                         .help("Make the recorded sound louder or quieter")
                         .accessibilityLabel("Change the sound level")
                         .popover(isPresented: $isChangingLevel, arrowEdge: .leading) {
@@ -148,6 +146,20 @@ struct IssueBanner: View {
 }
 
 func soundLevelText(_ level: Int) -> String { (level > 0 ? "+" : "") + "\(level) dB" }
+
+/// Always as wide as its longest text, so that changing the level doesn't change the size of the picture beside it.
+struct SoundLevelLabel: View {
+    let level: Int
+    let isMuted: Bool
+    var body: some View {
+        ZStack {
+            Text(soundLevelText(AudioGain.range.upperBound)).hidden()
+            Text("Muted").hidden()
+            Text(isMuted ? "Muted" : soundLevelText(level)).foregroundStyle(isMuted ? Color.red : Color.primary)
+        }
+        .monospacedDigit().lineLimit(1).fixedSize()
+    }
+}
 
 /// Makes the recorded sound louder or quieter.
 struct LevelSlider: View {

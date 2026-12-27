@@ -2,6 +2,11 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
+## v1.6.1: A steady picture while you change the sound level
+
+**Fixed**
+- The picture on the Record tab no longer changes size slightly when you change the sound level or mute the sound. Only what you saw on screen was affected, never the recording.
+
 ## v1.6.0: Sound controls, headphones, and an Integrations tab
 
 **New**

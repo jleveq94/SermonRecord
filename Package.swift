@@ -25,6 +25,7 @@ targets += [
     .executableTarget(name: "SermonRecord", dependencies: ["SermonCore", "SermonMedia", "CaptureBridge"]),
     .target(name: "NDITestSender", path: "Tests/NDITestSender", cxxSettings: [.headerSearchPath("../../Sources/CaptureBridge/vendor/ndi")]),
     .testTarget(name: "SermonMediaTests", dependencies: ["SermonMedia", "SermonCore", "CaptureBridge", "NDITestSender"]),
+    .testTarget(name: "SermonRecordTests", dependencies: ["SermonRecord", "SermonCore"]),
 ]
 #endif
 
