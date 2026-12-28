@@ -18,16 +18,16 @@ struct ScheduleView: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(service.name).font(Brand.title(17))
-                                Text("\(Calendar.current.weekdaySymbols[service.weekday - 1]), \(timeText(service.start)) to \(timeText(service.end))").foregroundStyle(.secondary)
+                                Text("\(Calendar.current.weekdaySymbols[service.weekday - 1]), \(timeText(service.start)) to \(timeText(service.end))").foregroundStyle(Brand.softInk)
                             }
                             Spacer()
-                            if !service.isEnabled { Text("Off").foregroundStyle(.secondary) }
+                            if !service.isEnabled { Text("Off").foregroundStyle(Brand.softInk) }
                             Button("Edit…") { editingService = service }
                         }.padding(.vertical, 6).listRowSeparatorTint(Brand.line)
                     }
                 }
                 .listStyle(.inset).padding(.vertical, 4).card()
-                .overlay { if model.schedule.weekly.isEmpty { Text("Add your weekly services here.").foregroundStyle(.secondary) } }
+                .overlay { if model.schedule.weekly.isEmpty { Text("Add your weekly services here.").foregroundStyle(Brand.softInk) } }
             }
             VStack(alignment: .leading, spacing: 10) {
                 heading("Coming up") {
@@ -37,7 +37,7 @@ struct ScheduleView: View {
                 }
                 List(upcoming) { row($0) }
                     .listStyle(.inset).padding(.vertical, 4).card()
-                    .overlay { if upcoming.isEmpty { Text("Nothing scheduled.").foregroundStyle(.secondary) } }
+                    .overlay { if upcoming.isEmpty { Text("Nothing scheduled.").foregroundStyle(Brand.softInk) } }
             }
         }
         .padding(20)
@@ -59,12 +59,12 @@ struct ScheduleView: View {
             VStack(alignment: .leading) {
                 Text(occurrence.start.formatted(.dateTime.weekday(.wide).month().day())).font(Brand.title(17)).strikethrough(occurrence.isSkipped)
                 Text("\(occurrence.name), \(occurrence.start.formatted(date: .omitted, time: .shortened)) to \(occurrence.end.formatted(date: .omitted, time: .shortened))")
-                    .foregroundStyle(.secondary).strikethrough(occurrence.isSkipped)
+                    .foregroundStyle(Brand.softInk).strikethrough(occurrence.isSkipped)
                 let details = model.plannedDetails(of: occurrence)
                 if !details.title.isEmpty {
                     Text([details.title, details.speaker].filter { !$0.isEmpty }.joined(separator: "  ·  ")).font(.callout)
                 }
-                if let source = occurrence.timesFrom { Label("From \(source.name)", systemImage: "calendar").font(.caption).foregroundStyle(.secondary) }
+                if let source = occurrence.timesFrom { Label("From \(source.name)", systemImage: "calendar").font(.caption).foregroundStyle(Brand.softInk) }
             }
             Spacer()
             if occurrence.isSpecial {
@@ -112,7 +112,7 @@ private struct EditorSheet<Fields: View>: View {
             Text(title).font(Brand.title(24))
             Form { fields }
             if start == end { Text("Choose a stop time that differs from the start time.").foregroundStyle(.red) }
-            else if end < start { Text("This runs past midnight and stops the next day.").foregroundStyle(.secondary) }
+            else if end < start { Text("This runs past midnight and stops the next day.").foregroundStyle(Brand.softInk) }
             HStack {
                 if let onDelete { Button(deleteTitle, role: .destructive) { onDelete(); dismiss() } }
                 Spacer()

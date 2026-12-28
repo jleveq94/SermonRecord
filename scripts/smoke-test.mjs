@@ -39,8 +39,8 @@ writeFileSync(join(data, 'settings.json'), JSON.stringify({
 }))
 
 let app
-const launch = (tab, ...options) => {
-	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', options, { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_PLANNING_CENTER_TEST: planning, SERMONRECORD_CCB_TEST: ccb, SERMONRECORD_TAB: tab }, stdio: 'inherit' })
+const launch = (tab) => {
+	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', [], { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_PLANNING_CENTER_TEST: planning, SERMONRECORD_CCB_TEST: ccb, SERMONRECORD_TAB: tab }, stdio: 'inherit' })
 }
 const screenshot = (name) => {
 	try { execFileSync('screencapture', ['-x', join(shots, name + '.png')]) } catch (error) { console.log('no screenshot:', error.message) }
@@ -221,13 +221,13 @@ try {
 	check(!state.recording, 'it is not recorded a second time, and neither is the other event')
 	check(readdirSync(movies).some((name) => name.includes('Calendar Sermon - Calendar Speaker')), 'the file is named from Church Community Builder')
 
-	for (const [tab, ...options] of [['library'], ['schedule'], ['settings'], ['schedule', '-AppleInterfaceStyle', 'Dark']]) {
+	for (const tab of ['library', 'schedule', 'settings', 'schedule,library,record']) {
 		app.kill('SIGKILL')
 		await sleep(1000)
-		launch(tab, ...options)
+		launch(tab)
 		await sleep(6000)
 		check(app.exitCode === null, `the ${tab} screen opens`)
-		screenshot(tab + (options.length ? '-dark' : ''))
+		screenshot(tab.replaceAll(',', '-'))
 	}
 	console.log('Smoke test passed')
 } catch (error) {

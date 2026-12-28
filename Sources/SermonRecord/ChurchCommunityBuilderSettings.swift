@@ -33,7 +33,7 @@ struct ChurchCommunityBuilderSettings: View {
             if let connectProblem { Text(connectProblem).foregroundStyle(.red) }
         } header: { Text("Connect to Church Community Builder") } footer: {
             Text("SermonRecord reads the public calendar. It never changes anything in Church Community Builder. The API user is kept in this Mac's keychain. It is not the login you use yourself.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Brand.softInk)
         }
     }
 
@@ -51,7 +51,7 @@ struct ChurchCommunityBuilderSettings: View {
                 Button("Disconnect", role: .destructive) { model.disconnectChurchCommunityBuilder() }
             }
         } header: { Text("Connection") } footer: {
-            Text("Event times are your church's local time, so this Mac must be set to the same time zone.").font(.caption).foregroundStyle(.secondary)
+            Text("Event times are your church's local time, so this Mac must be set to the same time zone.").font(.caption).foregroundStyle(Brand.softInk)
         }
         Section {
             if choices.count > 10 { TextField("Search", text: $search, prompt: Text("Part of the name")) }
@@ -69,7 +69,7 @@ struct ChurchCommunityBuilderSettings: View {
             if model.settings.churchCommunityBuilder.events.isEmpty {
                 Text("Choose the events that take place in this room. Only approved public events are listed.").font(.caption).foregroundStyle(.orange)
             } else {
-                Text("Every event with the same name is used. Only approved public events are listed.").font(.caption).foregroundStyle(.secondary)
+                Text("Every event with the same name is used. Only approved public events are listed.").font(.caption).foregroundStyle(Brand.softInk)
             }
         }
         Section {
@@ -84,7 +84,7 @@ struct ChurchCommunityBuilderSettings: View {
             }
         } header: { Text("Recording times") } footer: {
             Text("Weekly services in the Schedule tab are still used when there is no matching event. Special services and dates you change by hand always win. If Planning Center has the same service, its times are used.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Brand.softInk)
         }
         Section {
             Toggle("Fill in title, speaker and scripture", isOn: $model.settings.churchCommunityBuilder.fillsDetails)
@@ -100,7 +100,7 @@ struct ChurchCommunityBuilderSettings: View {
             }
         } header: { Text("Sermon details") } footer: {
             Text("Write each one on its own line in the event's description, such as “Sermon: The Title” and “Speaker: The Name”. Separate the words to look for with commas. Everyone who can see the calendar can read the description. Anything you type on the Record tab is kept.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Brand.softInk)
         }
     }
 

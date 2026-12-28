@@ -43,7 +43,7 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(recording.details.title.isEmpty ? (recording.serviceName.isEmpty ? "Recording" : recording.serviceName) : recording.details.title).font(Brand.title(18))
                 Text([recording.startedAt.formatted(date: .abbreviated, time: .shortened), clockText(recording.duration), recording.details.speaker, recording.details.scripture]
-                    .filter { !$0.isEmpty }.joined(separator: "  ·  ")).foregroundStyle(.secondary)
+                    .filter { !$0.isEmpty }.joined(separator: "  ·  ")).foregroundStyle(Brand.softInk)
                 HStack(spacing: 10) {
                     if recording.files.contains(.trimmed) { Label("Trimmed", systemImage: "scissors") }
                     if recording.files.contains(.audio) { Label("Audio", systemImage: "waveform") }
@@ -51,7 +51,7 @@ struct LibraryView: View {
                         recording.pendingBackup.isEmpty ? Label("Backed up", systemImage: "checkmark.circle") : Label("Not backed up yet", systemImage: "clock")
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Brand.softInk)
             }
             Spacer()
             if recording.id == model.current?.id {
@@ -64,12 +64,15 @@ struct LibraryView: View {
             } else {
                 Button("Trim…") { trimming = recording }.buttonStyle(BrandButtonStyle(isMain: true))
                 Button("Save Audio") { model.saveAudio(recording.id) }
-                Menu("More") {
+                Menu {
                     Button("Title and Speaker…") { editing = recording }
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(recording.files.map(recording.url)) }
                     Divider()
                     Button("Move to Trash…", role: .destructive) { deleting = recording }
-                }.fixedSize()
+                } label: {
+                    HStack(spacing: 6) { Text("More"); Image(systemName: "chevron.down").imageScale(.small) }
+                }
+                .menuIndicator(.hidden).fixedSize()
             }
         }
         .controlSize(.large)
@@ -98,7 +101,7 @@ struct DetailsEditor: View {
                 TextField("Speaker", text: $details.speaker)
                 TextField("Scripture", text: $details.scripture)
             }
-            Text("The files are renamed to match.").font(.caption).foregroundStyle(.secondary)
+            Text("The files are renamed to match.").font(.caption).foregroundStyle(Brand.softInk)
             HStack {
                 if recording.plan != nil, model.settings.planningCenter.isConnected {
                     Button("Use Planning Center") { lookUp() }.disabled(isLookingUp)

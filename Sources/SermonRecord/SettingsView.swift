@@ -41,10 +41,10 @@ private struct VideoSettings: View {
                         model.settings.sources.append(SourceConfig(name: model.settings.sources.count == 1 ? "Slides" : ""))
                     }
                 }
-                if !hasDeckLinkDriver { Link("To use Blackmagic devices, install Desktop Video", destination: URL(string: "https://www.blackmagicdesign.com/support/family/capture-and-playback")!) }
-                if !hasNDI { Link("To use NDI, install NDI Tools", destination: URL(string: "https://ndi.video/tools/")!) }
+                if !hasDeckLinkDriver { Link("To use Blackmagic devices, install Desktop Video", destination: URL(string: "https://www.blackmagicdesign.com/support/family/capture-and-playback")!).brandLink() }
+                if !hasNDI { Link("To use NDI, install NDI Tools", destination: URL(string: "https://ndi.video/tools/")!).brandLink() }
             } footer: {
-                Text("With two or more sources, the Record screen can show a picture in picture. NDI sources can take a few seconds to appear.").font(.caption).foregroundStyle(.secondary)
+                Text("With two or more sources, the Record screen can show a picture in picture. NDI sources can take a few seconds to appear.").font(.caption).foregroundStyle(Brand.softInk)
             }
             Section {
                 Picker("Size", selection: $model.settings.resolution) { ForEach(ResolutionLimit.allCases) { Text($0.label).tag($0) } }
@@ -56,8 +56,8 @@ private struct VideoSettings: View {
                     do { if isOn { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { model.errorMessage = error.localizedDescription }
                     opensAtLogin = SMAppService.mainApp.status == .enabled
                 }))
-            } footer: { Text("Scheduled recordings only run while the app is open and the Mac is on.").font(.caption).foregroundStyle(.secondary) }
-            Text("NDI® is a registered trademark of Vizrt NDI AB. [ndi.video](https://ndi.video)").font(.caption).foregroundStyle(.secondary)
+            } footer: { Text("Scheduled recordings only run while the app is open and the Mac is on.").font(.caption).foregroundStyle(Brand.softInk) }
+            Text("NDI® is a registered trademark of Vizrt NDI AB. [ndi.video](https://ndi.video)").font(.caption).foregroundStyle(Brand.softInk)
         }
         .formStyle(.grouped)
         .frame(minHeight: 520)
@@ -155,13 +155,13 @@ private struct SoundSettings: View {
                 if let problem = model.soundProblem {
                     Text(problem).foregroundStyle(.red)
                     if problem.contains("Privacy") {
-                        Link("Open Microphone Settings", destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                        Link("Open Microphone Settings", destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!).brandLink()
                     }
                 }
             } footer: {
                 Text(model.settings.soundDevice == nil ? embeddedAdvice
                      : "For a mono feed, choose the same channel for left and right. If people's lips move after you hear them, make the sound later. If they move before, make it earlier.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Brand.softInk)
             }
             Section {
                 HStack { Spacer(); LevelMeters(left: model.status.left, right: model.status.right).frame(height: 110); Spacer() }
@@ -169,13 +169,13 @@ private struct SoundSettings: View {
                 Toggle("Reduce low rumble", isOn: $model.settings.reducesRumble)
             } header: { Text("Level") } footer: {
                 Text(LevelSlider.advice + " If the sound is already distorted when it arrives, turn it down at the sound board instead. The level is remembered for each sound source. Reducing rumble takes out the lowest tones, such as air conditioning and bumped microphones, and a little of the deepest bass and organ notes.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Brand.softInk)
             }
             Section {
                 HeadphoneControls()
             } header: { Text("Listen") } footer: {
                 Text("Plays exactly what is recorded, a moment later. Use headphones, because loudspeakers near a microphone can make it howl. The volume here doesn't change the recording.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Brand.softInk)
             }
         }
         .formStyle(.grouped)
@@ -263,7 +263,7 @@ private struct SupportSettings: View {
                 Button("Show Log Files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.log.file]) }
             } header: { Text("Troubleshooting") } footer: {
                 Text("SermonRecord keeps a log of what it does: sources, recordings, warnings and errors, along with details about this Mac. It stays on this Mac until you save it and send it to someone. It has no video, sound, passcode or logins for Planning Center or Church Community Builder, but it does include service names, sermon titles, speaker names, file names and the names of your video sources and sound devices.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Brand.softInk)
             }
         }
         .formStyle(.grouped)
@@ -292,12 +292,12 @@ private struct FileSettings: View {
                     }
                 }
             } header: { Text("Backup") } footer: {
-                Text("Choose an external drive, a shared folder, or a Dropbox or Google Drive folder. Copies are made after each recording.").font(.caption).foregroundStyle(.secondary)
+                Text("Choose an external drive, a shared folder, or a Dropbox or Google Drive folder. Copies are made after each recording.").font(.caption).foregroundStyle(Brand.softInk)
             }
             Section {
                 Toggle("Even out the volume", isOn: $model.settings.evensVolume)
             } header: { Text("Trimmed videos and audio files") } footer: {
-                Text("Brings every sermon to the volume that podcast and video services use. The full recording is never changed.").font(.caption).foregroundStyle(.secondary)
+                Text("Brings every sermon to the volume that podcast and video services use. The full recording is never changed.").font(.caption).foregroundStyle(Brand.softInk)
             }
             Section {
                 Picker("Offer to remove recordings after", selection: $model.settings.cleanupWeeks) {
@@ -305,7 +305,7 @@ private struct FileSettings: View {
                     ForEach([4, 8, 12, 26, 52], id: \.self) { Text("\($0) weeks").tag($0) }
                 }
             } header: { Text("Old recordings") } footer: {
-                Text("Nothing is removed without asking. Backup copies are never removed.").font(.caption).foregroundStyle(.secondary)
+                Text("Nothing is removed without asking. Backup copies are never removed.").font(.caption).foregroundStyle(Brand.softInk)
             }
         }
         .formStyle(.grouped)
@@ -342,7 +342,7 @@ private struct RemoteSettings: View {
                 }
                 .disabled(port == String(model.settings.remotePort) && passcode == model.settings.remotePasscode)
             } footer: {
-                Text("Without a passcode, anyone on this network can start and stop recordings. The passcode is sent unencrypted, so use one you don't use elsewhere.").font(.caption).foregroundStyle(.secondary)
+                Text("Without a passcode, anyone on this network can start and stop recordings. The passcode is sent unencrypted, so use one you don't use elsewhere.").font(.caption).foregroundStyle(Brand.softInk)
             }
         }
         .formStyle(.grouped)

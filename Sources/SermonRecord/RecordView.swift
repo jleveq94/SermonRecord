@@ -29,7 +29,7 @@ struct RecordView: View {
                             VStack(alignment: .leading) {
                                 Text("Sound level").font(Brand.title(18))
                                 LevelSlider()
-                                Text(LevelSlider.advice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                Text(LevelSlider.advice).font(.caption).foregroundStyle(Brand.softInk).fixedSize(horizontal: false, vertical: true)
                                 Toggle("Mute the recording", isOn: Binding { model.isMuted } set: { model.setMuted($0) })
                                 Divider().padding(.vertical, 4)
                                 HeadphoneControls()
@@ -46,7 +46,7 @@ struct RecordView: View {
                         Text(headline).font(Brand.title(28))
                         if isRunning { Text(clockText(model.elapsed)).font(.system(size: 25, weight: .medium)).monospacedDigit() }
                     }
-                    Text(subline).font(.title3).foregroundStyle(.secondary).monospacedDigit().minimumScaleFactor(0.7)
+                    Text(subline).font(.title3).foregroundStyle(Brand.softInk).monospacedDigit().minimumScaleFactor(0.7)
                 }
                 .lineLimit(1)
                 Spacer()
@@ -61,7 +61,7 @@ struct RecordView: View {
                 BrandField("Scripture", text: $model.draft.scripture).frame(maxWidth: 180)
             }
             if !model.fillingSources.isEmpty {
-                Text("Filled in from \(model.fillingSources.map(\.name).joined(separator: " and ")). You can type over it.").font(.caption).foregroundStyle(.secondary)
+                Text("Filled in from \(model.fillingSources.map(\.name).joined(separator: " and ")). You can type over it.").font(.caption).foregroundStyle(Brand.softInk)
                     .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     .opacity(isFilledIn ? 1 : 0).accessibilityHidden(!isFilledIn)
             }
@@ -213,14 +213,14 @@ struct LevelSlider: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         HStack {
-            Image(systemName: "speaker.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: "speaker.fill").foregroundStyle(Brand.softInk).accessibilityHidden(true)
             Slider(value: Binding { Double(model.settings.soundLevel) } set: { value in
                 let level = Int(value.rounded())
                 if level != model.settings.soundLevel { model.settings.soundLevel = level }
             }, in: Double(AudioGain.range.lowerBound)...Double(AudioGain.range.upperBound))
             .labelsHidden()
             .accessibilityLabel("Sound level").accessibilityValue(soundLevelText(model.settings.soundLevel))
-            Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: "speaker.wave.3.fill").foregroundStyle(Brand.softInk).accessibilityHidden(true)
             Text(soundLevelText(model.settings.soundLevel)).monospacedDigit().frame(width: 52, alignment: .trailing)
             Button("Reset") { model.settings.soundLevel = 0 }.disabled(model.settings.soundLevel == 0)
         }
@@ -269,7 +269,7 @@ struct LevelMeters: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 5) { bar(left); bar(right) }
-            Text("Sound").font(.caption).foregroundStyle(.secondary)
+            Text("Sound").font(.caption).foregroundStyle(Brand.softInk)
         }
         .frame(width: 44)
         .accessibilityElement(children: .ignore)

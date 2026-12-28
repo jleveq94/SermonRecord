@@ -52,9 +52,9 @@ struct TrimView: View {
                 Spacer()
                 Text("").frame(width: 110)
             }
-            .monospacedDigit().foregroundStyle(.secondary)
+            .monospacedDigit().foregroundStyle(Brand.softInk)
             HStack {
-                Text("The full recording is always kept.").font(.caption).foregroundStyle(.secondary)
+                Text("The full recording is always kept.").font(.caption).foregroundStyle(Brand.softInk)
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save Trimmed Video") { model.saveTrim(recording.id, start: start, end: end); dismiss() }

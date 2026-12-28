@@ -55,7 +55,8 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
     @State private var tab = "record"
-    private static let firstTab = ProcessInfo.processInfo.environment["SERMONRECORD_TAB"] // for the tests
+    /// For the tests: the tabs to open, one after another, such as "schedule,record".
+    private static let testTabs = (ProcessInfo.processInfo.environment["SERMONRECORD_TAB"] ?? "").split(separator: ",").map(String.init)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,8 +65,11 @@ struct ContentView: View {
         }
         .ignoresSafeArea(edges: .top)
         .branded()
-        .onAppear {
-            if Self.firstTab == "settings" { openSettings() } else if let first = Self.firstTab { tab = first }
+        .task {
+            for name in Self.testTabs {
+                if name == "settings" { openSettings() } else { tab = name }
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
         .alert("SermonRecord", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}

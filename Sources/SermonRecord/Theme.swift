@@ -34,12 +34,15 @@ enum Brand {
 extension View {
     /// The look of a whole window or sheet.
     func branded() -> some View {
-        foregroundStyle(Brand.ink, Brand.softInk)
+        foregroundStyle(Brand.ink)
             .tint(Brand.accent)
             .buttonStyle(BrandButtonStyle())
             .scrollContentBackground(.hidden)
             .background(Brand.page)
     }
+
+    /// Without this, a link would look like a button.
+    func brandLink() -> some View { buttonStyle(.plain).foregroundStyle(Brand.highlight).underline() }
 
     func card() -> some View {
         background(Brand.card, in: RoundedRectangle(cornerRadius: 10))

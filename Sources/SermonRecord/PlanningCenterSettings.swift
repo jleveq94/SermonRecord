@@ -18,7 +18,7 @@ struct PlanningCenterSettings: View {
 
     @ViewBuilder private var connect: some View {
         Section {
-            Link("1. Open Planning Center and create a Personal Access Token", destination: URL(string: "https://api.planningcenteronline.com/personal_access_tokens")!)
+            Link("1. Open Planning Center and create a Personal Access Token", destination: URL(string: "https://api.planningcenteronline.com/personal_access_tokens")!).brandLink()
             Text("2. Copy both parts here")
             TextField("Client ID", text: $clientID)
             SecureField("Secret", text: $secret)
@@ -30,7 +30,7 @@ struct PlanningCenterSettings: View {
             if let connectProblem { Text(connectProblem).foregroundStyle(.red) }
         } header: { Text("Connect to Planning Center Services") } footer: {
             Text("SermonRecord reads service times, sermon titles, speakers and scripture. It never changes anything in Planning Center. The token gives the same access as signing in, so create it with an account that can only view plans. It is kept in this Mac's keychain.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Brand.softInk)
         }
     }
 
@@ -72,7 +72,7 @@ struct PlanningCenterSettings: View {
             }
         } header: { Text("Recording times") } footer: {
             Text("Weekly services in the Schedule tab are still used when Planning Center has no matching service. Special services and dates you change by hand always win. Rehearsals are not recorded.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Brand.softInk)
         }
         Section {
             Toggle("Fill in title, speaker and scripture", isOn: $model.settings.planningCenter.fillsDetails)
@@ -87,7 +87,7 @@ struct PlanningCenterSettings: View {
             }
         } header: { Text("Sermon details") } footer: {
             Text("Separate names with commas. An item can be called “Sermon: The Title”, or just “Sermon” with the title as its description. Speakers are the people scheduled in these team positions. Anything you type on the Record tab is kept.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Brand.softInk)
         }
     }
 

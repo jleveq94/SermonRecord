@@ -18,12 +18,7 @@ import XCTest
 
     /// Lays out the real Record tab, and measures the picture while things change around it.
     func testPictureKeepsItsSize() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        setenv("SERMONRECORD_DATA", folder.path, 1)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        _ = NSApplication.shared
-        let model = AppModel.shared
-        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "doesn't touch the real settings")
+        let model = testModel()
         for size in [CGSize(width: 860, height: 620), CGSize(width: 1040, height: 760)] {
             let host = NSHostingView(rootView: RecordView().environment(model))
             let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
@@ -73,7 +68,8 @@ import XCTest
 
     /// The picture is one layer that moves between views, so it must still be there after another tab was open.
     func testPictureReturnsAfterAnotherTab() throws {
-        try withTestData { model in
+        do {
+            let model = testModel()
             let host = NSHostingView(rootView: AnyView(Screen(tab: "record").environment(model)))
             let window = show(host, CGSize(width: 1040, height: 700))
             defer { window.close() }
@@ -106,13 +102,18 @@ import XCTest
         }
         let folder = project.appendingPathComponent("build/screenshots")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try withTestData { model in
+        do {
+            let model = testModel()
             var recording = Recording(startedAt: Date(), serviceName: "Sunday Service", details: SermonDetails(), folderPath: folder.path, baseName: "None")
             recording.details.title = "The Good Shepherd"
             recording.details.speaker = "Guest Speaker"
             recording.duration = 3600
+            model.schedule.weekly = [WeeklyService(name: "Sunday Service", weekday: 1, start: TimeOfDay(9), end: TimeOfDay(10, 30))]
+            defer { model.schedule.weekly = [] }
             let screens: [(String, CGSize, AnyView)] = [
                 ("window", CGSize(width: 1040, height: 760), AnyView(ContentView())),
+                ("schedule", CGSize(width: 1040, height: 680), AnyView(Screen(tab: "schedule").branded())),
+                ("settings", CGSize(width: 600, height: 620), AnyView(SettingsView())),
                 ("trim", CGSize(width: 900, height: 660), AnyView(TrimView(recording: recording))),
                 ("details", CGSize(width: 440, height: 260), AnyView(DetailsEditor(recording: recording))),
                 ("integrations", CGSize(width: 600, height: 560), AnyView(IntegrationsSettings().branded())),
@@ -145,11 +146,19 @@ import XCTest
         return window
     }
 
-    private func withTestData(_ body: @MainActor (AppModel) throws -> Void) throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        // Only the first use of the model reads this.
-        if getenv("SERMONRECORD_DATA") == nil { setenv("SERMONRECORD_DATA", folder.path, 1) }
+    /// One folder for all tests, because the shared model reads its place only once.
+    nonisolated private static let data = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    override class func tearDown() {
+        try? FileManager.default.removeItem(at: data)
+        super.tearDown()
+    }
+
+    private func testModel() -> AppModel {
+        setenv("SERMONRECORD_DATA", Self.data.path, 1)
         _ = NSApplication.shared
-        try body(AppModel.shared)
+        let model = AppModel.shared
+        XCTAssertTrue(FileManager.default.fileExists(atPath: Self.data.path), "doesn't touch the real settings")
+        return model
     }
 }

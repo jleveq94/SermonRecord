@@ -23,7 +23,7 @@ struct IntegrationsSettings: View {
                 ForEach(PlanSource.allCases, id: \.self) { Text($0.name + (isConnected($0) ? " ✓" : "")).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().controlSize(.large)
-            Text(status).font(.caption).foregroundStyle(.secondary)
+            Text(status).font(.caption).foregroundStyle(Brand.softInk)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding([.top, .horizontal], 20)
