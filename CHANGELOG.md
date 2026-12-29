@@ -2,6 +2,22 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
+## v1.8.0: A step-by-step guide to better lighting and color
+
+**New**
+- A **Lighting** tab that helps you get a good picture. It looks at your live video and tells you what to change, one step at a time: the light on the face, the background, the camera's brightness, and its color. A needle moves as you turn a dimmer or change the camera, and you stop when it is in the green part.
+- You need two people, about ten minutes, and a sheet of white printer paper. The person at the pulpit holds up the paper, and SermonRecord uses it to judge brightness and color. That way the advice is right for every skin tone.
+- At the end you see the picture before and after, and what to write down so that it stays this way.
+
+**Good to know**
+- SermonRecord doesn't change your lights, your camera or your recordings. It only tells you what to change.
+- It finds the face by itself. If it can't, or picks the wrong one, drag a box around the face in the picture.
+- The names of settings differ between cameras. Look for iris or exposure, gain or ISO, and white balance.
+- With several video sources, choose the camera at the top of the tab.
+- You can use it during a recording, but your changes can then be seen in the recording. It is better to do this before a service.
+- The pictures stay on your Mac, and are forgotten when you start over or quit.
+- This has been tested with a photo and made-up pictures, but not yet with a real camera, stage lights or a person in a church. If the advice looks wrong to you, trust your eyes and tell us.
+
 ## v1.7.0: A new logo, and a new look to match
 
 **New**

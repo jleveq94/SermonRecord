@@ -1,5 +1,6 @@
 import AppKit
 import SermonCore
+import SermonMedia
 import SwiftUI
 import XCTest
 @testable import SermonRecord
@@ -89,6 +90,90 @@ import XCTest
                 XCTAssertFalse(hasPicture(), tab)
                 host.rootView = AnyView(Screen(tab: "record").environment(model))
                 XCTAssertTrue(hasPicture(), "after \(tab)")
+            }
+        }
+    }
+
+    func testTabsFitInTheSmallestWindow() {
+        for name in ["Marcellus-Regular", "JosefinSans-SemiBold"] {
+            let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/Fonts/\(name).ttf")
+            CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+        }
+        XCTAssertLessThanOrEqual(NSHostingView(rootView: HeaderBar(tab: .constant("record")).fixedSize(horizontal: true, vertical: false)).fittingSize.width, 860)
+    }
+
+    private func result(level: Double, sides: Double = 0.3) -> PictureAnalyzer.Result {
+        var result = PictureAnalyzer.Result()
+        let face = PictureArea(x: 0.45, y: 0.2, width: 0.1, height: 0.18)
+        (result.face, result.paper) = (face, LightingReading.paperArea(under: face))
+        result.reading.hasFace = true
+        result.reading.hasPaperPlace = true
+        result.reading.sides = sides
+        result.reading.faceLevel = 0.5
+        result.reading.background = -2
+        result.reading.paper = .init(level: level, warmth: 0.02)
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Pictures/speaker.jpg")
+        result.image = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        return result
+    }
+
+    func testLightingGuideGoesStepByStep() {
+        let guide = LightingGuide()
+        func look(_ result: PictureAnalyzer.Result) { for _ in 0..<12 { guide.receive(result) } }
+        var plain = result(level: 0.4)
+        plain.image = nil
+        look(plain)
+        XCTAssertEqual(guide.step, .ready)
+        XCTAssertNil(guide.before, "nothing is kept before someone starts")
+        guide.next()
+        look(result(level: 0.4, sides: 2.5))
+        XCTAssertNotNil(guide.before)
+        XCTAssertEqual(guide.advice[.face]?.title, "The left side is much too dark")
+        look(result(level: 0.4))
+        XCTAssertEqual(guide.advice[.face]?.state, .good, "follows the lights")
+        guide.next()
+        look(result(level: 0.4))
+        XCTAssertEqual(guide.advice[.background]?.state, .good)
+        guide.next()
+        look(result(level: 0.4))
+        XCTAssertEqual(guide.advice[.brightness]?.title, "Much too dark")
+        look(result(level: 0.85))
+        XCTAssertEqual(guide.advice[.brightness]?.state, .good)
+        guide.draw(PictureArea(x: 0.2, y: 0.2, width: 0.1, height: 0.1))
+        XCTAssertNotNil(guide.drawnPaper)
+        XCTAssertNil(guide.drawnFace)
+        guide.removeDrawing()
+        XCTAssertFalse(guide.hasDrawing)
+        guide.next()
+        look(result(level: 0.85))
+        guide.next()
+        XCTAssertNil(guide.after)
+        look(result(level: 0.85))
+        XCTAssertNotNil(guide.after)
+        XCTAssertTrue(LightingStep.measured.allSatisfy { guide.advice[$0]?.state == .good })
+        guide.next()
+        XCTAssertEqual(guide.step, .compare, "this is the last step")
+        guide.startOver()
+        XCTAssertEqual(guide.step, .ready)
+        XCTAssertNil(guide.before)
+        XCTAssertTrue(guide.advice.isEmpty)
+    }
+
+    func testDrawsTheLightingSteps() throws {
+        let model = testModel(), guide = model.lighting
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("build/screenshots")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { guide.startOver() }
+        for step in LightingStep.allCases {
+            guide.go(to: step)
+            for _ in 0..<12 { guide.receive(result(level: step == .brightness ? 0.6 : 0.85, sides: 1.6)) }
+            for (size, appearance) in [(CGSize(width: 860, height: 542), NSAppearance.Name.aqua), (CGSize(width: 1040, height: 682), .darkAqua)] {
+                let host = NSHostingView(rootView: LightingView(isLive: false).frame(width: size.width, height: size.height).branded().environment(model))
+                let window = show(host, size, appearance)
+                defer { window.close() }
+                let image = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: image)
+                try image.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("lighting-\(step)-\(appearance == .aqua ? "light" : "dark").png"))
             }
         }
     }

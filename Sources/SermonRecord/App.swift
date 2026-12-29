@@ -1,4 +1,5 @@
 import AppKit
+import SermonCore
 import SwiftUI
 
 @main
@@ -67,7 +68,8 @@ struct ContentView: View {
         .branded()
         .task {
             for name in Self.testTabs {
-                if name == "settings" { openSettings() } else { tab = name }
+                if name == "settings" { openSettings() } else { tab = String(name.prefix { $0 != "-" }) }
+                if let step = LightingStep.allCases.first(where: { name == "lighting-\($0)" }) { model.lighting.go(to: step) }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -83,6 +85,7 @@ struct Screen: View {
         switch tab {
         case "library": LibraryView()
         case "schedule": ScheduleView()
+        case "lighting": LightingView()
         default: RecordView()
         }
     }

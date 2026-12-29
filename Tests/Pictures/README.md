@@ -1,0 +1,1 @@
+`speaker.jpg` tests that the Lighting tab finds a face. It is a NASA portrait in the public domain, from the [scikit-image](https://scikit-image.org) test pictures, with plain margins added. The light patch on the left stands in for a sheet of white paper.

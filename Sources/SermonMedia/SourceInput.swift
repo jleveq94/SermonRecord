@@ -94,6 +94,9 @@ public final class SourceInput: NSObject, CaptureSink, @unchecked Sendable {
         lock.withLock { newest.flatMap { now - $0.time < 3 ? $0.buffer : nil } }
     }
 
+    /// The latest picture, for the Lighting tab.
+    public func currentFrame() -> CameraFrame? { recentFrame(now: hostSeconds()).map(CameraFrame.init) }
+
     // MARK: CaptureSink
 
     public func didReceiveVideo(_ pixelBuffer: CVPixelBuffer, time: Double, frameRate: Double) {

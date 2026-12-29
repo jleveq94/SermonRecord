@@ -160,7 +160,7 @@ private struct BookAndCross: Shape {
 /// The logo and the tabs, in place of the window's title bar.
 struct HeaderBar: View {
     @Binding var tab: String
-    static let tabs = [("record", "Record"), ("library", "Recordings"), ("schedule", "Schedule")]
+    static let tabs = [("record", "Record"), ("library", "Recordings"), ("schedule", "Schedule"), ("lighting", "Lighting")]
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {

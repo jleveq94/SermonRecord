@@ -90,6 +90,7 @@ final class AppModel {
     private(set) var filled = SermonDetails()
     let planningCenter = PlanReaders.planningCenter()
     let churchCommunityBuilder = PlanReaders.churchCommunityBuilder()
+    let lighting = LightingGuide()
     var errorMessage: String?
 
     var isRecording: Bool { current != nil }
@@ -357,8 +358,11 @@ final class AppModel {
             soundWatch.reset()
         }
         syncHeadphones()
-        pipeline.showsSourcePreviews = settings.sources.count > 1
+        syncPreviews()
     }
+
+    /// The Lighting tab shows one camera by itself, without the small picture.
+    func syncPreviews() { pipeline.showsSourcePreviews = settings.sources.count > 1 || lighting.isOpen }
 
     func setMuted(_ muted: Bool) {
         guard muted != isMuted else { return }

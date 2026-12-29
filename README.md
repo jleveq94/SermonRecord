@@ -27,6 +27,7 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 - **Settings > Sound**: keep the sound that comes with the video, or choose a sound device on the Mac, such as Dante Virtual Soundcard or an audio interface, and its channels. With a Blackmagic device you can also choose which channels of the SDI signal to use. macOS then asks for permission to use the microphone, and may ask again after an update. Clap in front of the camera to check that sound and picture match, and adjust **Sound timing** if they don't. Then set the **Level** while people speak and sing: loud parts should reach yellow, but not stay in red. **Reduce low rumble** takes out air conditioning and bumped microphones. Under **Listen**, choose headphones to hear exactly what is recorded, a moment later.
 - **Settings > Files**: choose where recordings go and, if you like, a backup folder. **Even out the volume** brings trimmed videos and audio files to the volume that podcast and video services use (-16 LUFS).
 - **Schedule** tab: add your weekly services.
+- **Lighting** tab: set up the lights and the camera, one step at a time. See below.
 
 The Mac must be switched on, logged in and running the app. SermonRecord keeps it from going to sleep by itself, but a laptop with its lid closed still sleeps.
 
@@ -68,6 +69,24 @@ The separate Companion module below isn't needed for this. It shows events on bu
 - **Record** tab: type the title and speaker. Recording starts and stops by itself, or use the big button. If the sound is too quiet or too loud, click the number below the sound meters. You can also mute the recording there. A yellow warning appears if the sound stays too loud, too quiet or distorted, or is muted. Warnings lie over the bottom of the picture. Click the arrow on one to make it smaller.
 - **Recordings** tab: choose **Trim**, press **Start Here** and **End Here**, and save. The full recording is always kept, and never changed.
 - **Schedule** tab: skip or change a single date, or add a special service.
+
+## Lighting and color
+
+The **Lighting** tab looks at the live picture and says what to change on the lights and the camera. You need two people, about ten minutes, and a sheet of plain white printer paper.
+
+1. **Get ready**: turn on the sermon lights, put someone where the speaker stands, and set the camera to manual.
+2. **Face**: make both sides of the face about equally bright.
+3. **Background**: keep it darker than the speaker, without glaring windows or screens.
+4. **Brightness**: set the camera's iris and gain until the needle is in the green part.
+5. **Color**: set the camera's white balance until white paper looks white.
+6. **Compare**: see the picture before and after, and what to write down.
+
+Good to know:
+
+- Brightness and color are judged by the white paper and not by the face, so the advice suits every skin tone.
+- SermonRecord finds the face by itself. If it can't, or finds the wrong one, drag a box around it in the picture. The same works for the paper.
+- It only looks at the picture. You change the lights and the camera yourself, and the recording is never altered.
+- The pictures stay on the Mac and are forgotten when you start over or quit.
 
 ## Picture in picture
 
@@ -113,5 +132,6 @@ To release, publish a GitHub release on `main`, using the version at the top of 
 | `Sources/SermonRecord` | The app's screens |
 | `companion-module` | The Companion module |
 | `ccb-companion-module` | The Companion module for Church Community Builder |
+| `Tests` | Tests, with a photo to find a face in |
 | `brand` | Logo, app icon, colors and how to use them |
 | `installer` | Contents and layout of the disk image |

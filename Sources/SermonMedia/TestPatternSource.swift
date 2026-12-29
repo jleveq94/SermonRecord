@@ -1,4 +1,5 @@
 import CaptureBridge
+import CoreImage
 import CoreVideo
 import PixelOps
 import Foundation
@@ -13,6 +14,7 @@ public final class TestPatternSource: NSObject, CaptureSource, @unchecked Sendab
     private var frame = 0
     private let row: [UInt8]
     private let tone: Double
+    private var picture: CVPixelBuffer?
 
     /// `variant` 1 looks and sounds different from 0, so that two patterns can be told apart.
     public init(width: Int = 1920, height: Int = 1080, frameRate: Double = 30, variant: Int = 0) {
@@ -27,6 +29,17 @@ public final class TestPatternSource: NSObject, CaptureSource, @unchecked Sendab
             row[x * 2] = cb; row[x * 2 + 1] = y; row[x * 2 + 2] = cr; row[x * 2 + 3] = y
         }
         self.row = row
+        if let path = ProcessInfo.processInfo.environment["SERMONRECORD_TEST_PICTURE"] { picture = Self.load(path) }
+    }
+
+    /// A picture file as a video frame, for tests that need a face.
+    static func load(_ path: String) -> CVPixelBuffer? {
+        guard let image = CIImage(contentsOf: URL(fileURLWithPath: path)) else { return nil }
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, Int(image.extent.width), Int(image.extent.height), kCVPixelFormatType_32BGRA,
+                            [kCVPixelBufferIOSurfacePropertiesKey: [String: Any]()] as CFDictionary, &buffer)
+        if let buffer { CIContext().render(image, to: buffer, bounds: image.extent, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)) }
+        return buffer
     }
 
     public func start(with sink: CaptureSink) throws {
@@ -61,6 +74,11 @@ public final class TestPatternSource: NSObject, CaptureSource, @unchecked Sendab
         }
         sink.didReceiveAudio(audio, frames: samples, sampleRate: 48_000, time: time)
 
+        if let picture {
+            sink.didReceiveVideo(picture, time: time, frameRate: frameRate)
+            frame += 1
+            return
+        }
         var buffer: CVPixelBuffer?
         if let pool { CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) }
         if let buffer {

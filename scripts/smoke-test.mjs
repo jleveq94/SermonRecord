@@ -39,8 +39,8 @@ writeFileSync(join(data, 'settings.json'), JSON.stringify({
 }))
 
 let app
-const launch = (tab) => {
-	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', [], { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_PLANNING_CENTER_TEST: planning, SERMONRECORD_CCB_TEST: ccb, SERMONRECORD_TAB: tab }, stdio: 'inherit' })
+const launch = (tab, more = {}) => {
+	app = spawn('build/SermonRecord.app/Contents/MacOS/SermonRecord', [], { env: { ...process.env, SERMONRECORD_DATA: data, SERMONRECORD_PLANNING_CENTER_TEST: planning, SERMONRECORD_CCB_TEST: ccb, SERMONRECORD_TAB: tab, ...more }, stdio: 'inherit' })
 }
 const screenshot = (name) => {
 	try { execFileSync('screencapture', ['-x', join(shots, name + '.png')]) } catch (error) { console.log('no screenshot:', error.message) }
@@ -221,13 +221,27 @@ try {
 	check(!state.recording, 'it is not recorded a second time, and neither is the other event')
 	check(readdirSync(movies).some((name) => name.includes('Calendar Sermon - Calendar Speaker')), 'the file is named from Church Community Builder')
 
-	for (const tab of ['library', 'schedule', 'settings', 'schedule,library,record']) {
+	for (const tab of ['library', 'schedule', 'lighting', 'settings', 'schedule,lighting,library,record']) {
 		app.kill('SIGKILL')
 		await sleep(1000)
 		launch(tab)
 		await sleep(6000)
 		check(app.exitCode === null, `the ${tab} screen opens`)
 		screenshot(tab.replaceAll(',', '-'))
+	}
+
+	// The Lighting tab, with a photo in place of the test pattern. It has no paper under the chin.
+	settings.churchCommunityBuilder.isConnected = false
+	settings.sources.length = 1
+	writeFileSync(join(data, 'settings.json'), JSON.stringify(settings))
+	for (const [step, advice] of [['face', 'Face: The face is evenly lit'], ['brightness', 'Brightness: Hold up the white paper']]) {
+		app.kill('SIGKILL')
+		await sleep(1000)
+		launch(`lighting,lighting-${step}`, { SERMONRECORD_TEST_PICTURE: join(process.cwd(), 'Tests/Pictures/speaker.jpg') })
+		await sleep(8000)
+		screenshot(`lighting-${step}-live`)
+		const lines = readFileSync(join(data, 'log.txt'), 'utf8').split('\n').filter((line) => line.includes('[lighting]'))
+		check(lines.at(-1)?.includes(advice), `the Lighting tab says "${advice}" (${lines.at(-1)})`)
 	}
 	console.log('Smoke test passed')
 } catch (error) {
