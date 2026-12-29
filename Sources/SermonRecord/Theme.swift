@@ -3,25 +3,32 @@ import SwiftUI
 
 /// The colors and lettering of the logo. See brand/README.md.
 enum Brand {
-    static let burgundy = Color(nsColor: rgb(0x4A1F2B))
-    static let cream = Color(nsColor: rgb(0xF8F2EA))
-    static let honey = Color(nsColor: rgb(0xE3B27A))
+    static let maroon = Color(nsColor: rgb(0x681F36))
+    static let gold = Color(nsColor: rgb(0xE8BD78))
+    /// Lettering on maroon.
+    static let cream = Color(nsColor: rgb(0xFFF6E8))
 
     // These follow the Mac's light or dark appearance.
-    static let page = pair(0xF8F2EA, 0x1E1215)
-    static let card = pair(0xFFFDFA, 0x2D1B20)
-    static let ink = pair(0x4A1F2B, 0xF8F2EA)
-    static let softInk = pair(0x7A5A5F, 0xC9B4AE)
-    static let line = pair(0xE2D3C8, 0x4B3238)
-    /// For small highlighted text, such as "Skipped".
-    static let highlight = pair(0x96582A, 0xE3B27A)
-    static let accent = pair(0x7A2E42, 0xB4566E) // the same as AccentColor in Resources/Assets.xcassets
-    static let action = pair(0x4A1F2B, 0x7A2E42)
+    static let page = pair(0xF7F3E9, 0x2C171F)
+    static let card = pair(0xFFFAF0, 0x3B222B)
+    static let ink = pair(0x681F36, 0xFFF6E8)
+    static let softInk = pair(0x6A4952, 0xD8C3C6)
+    static let line = pair(0xDFC9CB, 0x5E3D48)
+    /// For small highlighted text, such as "Skipped". Gold is too pale on a light page.
+    static let highlight = pair(0x8A5A1E, 0xE8BD78)
+    static let accent = pair(0x681F36, 0xB4778B) // the same as AccentColor in Resources/Assets.xcassets
+    static let action = pair(0x681F36, 0x79364B)
 
-    /// The lettering of "SERMON". Without the font, as in tests, the Mac's own is used.
-    static func title(_ size: CGFloat) -> Font { .custom("Marcellus-Regular", fixedSize: size) }
-    /// The lettering of "RECORD", for a few words in capitals.
-    static func capitals(_ size: CGFloat) -> Font { .custom("JosefinSans-SemiBold", fixedSize: size) }
+    /// The lettering of the logo. Without the font, as in tests, the Mac's own is used.
+    static func title(_ size: CGFloat, isItalic: Bool = false) -> Font {
+        // These letters are smaller than those of other fonts of the same size.
+        guard let font = NSFont(name: isItalic ? "CormorantGaramond-SemiBoldItalic" : "CormorantGaramond-SemiBold", size: size * 1.2) else { return .system(size: size, weight: .semibold) }
+        // Its usual numbers are old-style, with a 1 that looks like the letter I.
+        let lining = [NSFontDescriptor.FeatureKey.typeIdentifier: kNumberCaseType, .selectorIdentifier: kUpperCaseNumbersSelector]
+        return Font((NSFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: [lining]]), size: font.pointSize) ?? font) as CTFont)
+    }
+    /// For a few words in capitals, on the tabs and the record button.
+    static func capitals(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold) }
 
     private static func rgb(_ hex: Int) -> NSColor {
         NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
@@ -70,12 +77,12 @@ struct BrandButtonStyle: ButtonStyle {
     }
 }
 
-/// The large button on the Record tab. Its double edge is that of the badge in the logo.
+/// The large button on the Record tab. Its double edge is that of the app icon.
 struct RecordButtonStyle: ButtonStyle {
     let isRecording: Bool
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Brand.capitals(21)).tracking(4)
+            .font(Brand.capitals(20)).tracking(2.5)
             .foregroundStyle(isRecording ? Brand.ink : Brand.cream)
             .frame(width: 190, height: 68)
             .background(isRecording ? Brand.card : Brand.action, in: RoundedRectangle(cornerRadius: 14))
@@ -106,54 +113,34 @@ struct BrandField: View {
     }
 }
 
-/// The badge from brand/mark-on-dark.svg, for a burgundy background.
-struct LogoBadge: View {
+/// The steeple from brand/mark-on-dark.svg. The dot is the one of a record button.
+struct LogoMark: View {
     var body: some View {
         ZStack {
-            Circle().strokeBorder(Brand.cream, lineWidth: 1)
-            Circle().fill(Brand.cream).padding(2.5)
-            BookAndCross().fill(Brand.burgundy, style: FillStyle(eoFill: false))
+            Steeple().stroke(style: StrokeStyle(lineWidth: 7 * Self.scale, lineCap: .round, lineJoin: .round))
+            Dot().fill()
         }
+        .frame(width: Self.size.width, height: Self.size.height)
         .accessibilityHidden(true)
     }
-}
 
-/// Drawn on a square of 300 points.
-private struct BookAndCross: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-        path.move(to: point(150, 240))
-        path.addCurve(to: point(50, 223), control1: point(126, 221), control2: point(90, 216))
-        path.addLine(to: point(50, 161))
-        path.addCurve(to: point(58, 152), control1: point(50, 156), control2: point(53, 153))
-        path.addCurve(to: point(150, 174), control1: point(92, 147), control2: point(127, 155))
-        path.addCurve(to: point(242, 152), control1: point(173, 155), control2: point(208, 147))
-        path.addCurve(to: point(250, 161), control1: point(247, 153), control2: point(250, 156))
-        path.addLine(to: point(250, 223))
-        path.addCurve(to: point(150, 240), control1: point(210, 216), control2: point(174, 221))
-        path.closeSubpath()
-        // The pages go around the other way, so they are left open.
-        path.move(to: point(144, 222))
-        path.addLine(to: point(144, 186))
-        path.addCurve(to: point(62, 165), control1: point(122, 168), control2: point(94, 162))
-        path.addLine(to: point(62, 209))
-        path.addCurve(to: point(144, 222), control1: point(94, 205), control2: point(123, 210))
-        path.closeSubpath()
-        path.move(to: point(156, 222))
-        path.addCurve(to: point(238, 209), control1: point(177, 210), control2: point(206, 205))
-        path.addLine(to: point(238, 165))
-        path.addCurve(to: point(156, 186), control1: point(206, 162), control2: point(178, 168))
-        path.closeSubpath()
-        var bars = Path()
-        for bar in [CGRect(x: 144, y: 36, width: 12, height: 120), CGRect(x: 120, y: 62, width: 60, height: 12),
-                    CGRect(x: 107, y: 100, width: 11, height: 38), CGRect(x: 182, y: 100, width: 11, height: 38),
-                    CGRect(x: 80, y: 114, width: 11, height: 20), CGRect(x: 209, y: 114, width: 11, height: 20)] {
-            bars.addRoundedRect(in: bar, cornerSize: CGSize(width: 5.5, height: 5.5))
+    private static let scale: CGFloat = 0.31
+    private static let size = CGSize(width: 125 * scale, height: 171 * scale)
+    /// From the points of the drawing to those of the view.
+    private static let place = CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: -217.5, y: -5)
+
+    private struct Steeple: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.addLines([(221, 169), (221, 103), (251, 82), (251, 72), (280, 34), (309, 72), (309, 82), (339, 103), (339, 169)].map { CGPoint(x: $0.0, y: $0.1) })
+            path.closeSubpath()
+            path.addLines([CGPoint(x: 280, y: 34), CGPoint(x: 280, y: 12)])
+            path.addLines([CGPoint(x: 269, y: 21), CGPoint(x: 291, y: 21)])
+            return path.applying(LogoMark.place)
         }
-        // Joined rather than added, so that overlapping parts can't cancel out.
-        let scale = CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 300, y: rect.height / 300)
-        return path.union(bars).applying(scale)
+    }
+    private struct Dot: Shape {
+        func path(in rect: CGRect) -> Path { Path(ellipseIn: CGRect(x: 260, y: 111, width: 40, height: 40)).applying(LogoMark.place) }
     }
 }
 
@@ -165,11 +152,12 @@ struct HeaderBar: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {
             HStack(spacing: 12) {
-                LogoBadge().frame(width: 50, height: 50)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("SERMON").font(Brand.title(23)).tracking(1.2).foregroundStyle(.white)
-                    Text("RECORD").font(Brand.capitals(11)).tracking(5).foregroundStyle(Brand.honey)
+                LogoMark().foregroundStyle(Brand.gold)
+                HStack(spacing: 0) {
+                    Text("Sermon").font(Brand.title(27))
+                    Text("Record").font(Brand.title(27, isItalic: true))
                 }
+                .tracking(-0.8).lineLimit(1).fixedSize().foregroundStyle(Brand.cream)
             }
             .frame(height: 78)
             .accessibilityElement(children: .ignore).accessibilityLabel("SermonRecord").accessibilityAddTraits(.isHeader)
@@ -186,16 +174,16 @@ struct HeaderBar: View {
         .padding(.trailing, 20)
         .frame(height: 78)
         .background { WindowMover() }
-        .background(Brand.burgundy)
+        .background(Brand.maroon)
     }
 
     private func tabLabel(_ title: String, isSelected: Bool) -> some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 9, topTrailingRadius: 9)
-        return Text(title.uppercased()).font(Brand.capitals(13)).tracking(1.6)
+        return Text(title.uppercased()).font(Brand.capitals(12)).tracking(1.2)
             .foregroundStyle(isSelected ? Brand.ink : Brand.cream)
-            .padding(.horizontal, 18).padding(.top, 3).frame(height: 40)
+            .padding(.horizontal, 16).frame(height: 40)
             .background(isSelected ? Brand.page : Brand.cream.opacity(0.1), in: shape)
-            .overlay(alignment: .top) { if isSelected { Rectangle().fill(Brand.honey).frame(height: 3) } }
+            .overlay(alignment: .top) { if isSelected { Rectangle().fill(Brand.gold).frame(height: 3) } }
             .clipShape(shape)
             .contentShape(Rectangle())
             .accessibilityLabel(title)

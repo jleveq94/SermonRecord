@@ -46,6 +46,8 @@ Don't unzip or double-click it. Companion opens it for you.
 
    Start or stop        Shows the status and time recorded. Red while recording.
    Start / Stop         Separate buttons, if you prefer them.
+   Start / Stop,        The same, with a picture in place of the words.
+   with picture         Start turns red while recording.
    Time left            Counts down to the scheduled stop.
    Logo and status      The SermonRecord logo, with Ready, Recording, No video or
                         Offline below it. It only shows; pressing does nothing.

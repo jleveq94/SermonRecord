@@ -95,7 +95,7 @@ import XCTest
     }
 
     func testTabsFitInTheSmallestWindow() {
-        for name in ["Marcellus-Regular", "JosefinSans-SemiBold"] {
+        for name in ["CormorantGaramond-SemiBold", "CormorantGaramond-SemiBoldItalic"] {
             let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/Fonts/\(name).ttf")
             CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
         }
@@ -181,7 +181,7 @@ import XCTest
     /// Draws screens that the smoke test can't open, in light and dark. The build keeps the pictures.
     func testDrawsInLightAndDark() throws {
         let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        for name in ["Marcellus-Regular", "JosefinSans-SemiBold"] {
+        for name in ["CormorantGaramond-SemiBold", "CormorantGaramond-SemiBoldItalic"] {
             CTFontManagerRegisterFontsForURL(project.appendingPathComponent("Resources/Fonts/\(name).ttf") as CFURL, .process, nil)
             XCTAssertNotNil(NSFont(name: name, size: 20), "the font \(name) has the name that the app uses")
         }

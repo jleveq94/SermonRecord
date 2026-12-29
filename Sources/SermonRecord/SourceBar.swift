@@ -48,7 +48,7 @@ struct SourceBar: View {
                 }
                 .frame(width: 128, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(isMain ? Brand.accent : isInset ? Brand.honey : Color.clear, lineWidth: 3) }
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(isMain ? Brand.accent : isInset ? Brand.gold : Color.clear, lineWidth: 3) }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

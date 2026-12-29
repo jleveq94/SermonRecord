@@ -146,7 +146,7 @@ struct TrimBar: View {
                 .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("bar")).onChanged { onSeek(time($0.location.x)) })
                 Rectangle().fill(.black.opacity(0.6)).frame(width: x(start) - handle).offset(x: handle).allowsHitTesting(false)
                 Rectangle().fill(.black.opacity(0.6)).frame(width: handle + width - x(end)).offset(x: x(end)).allowsHitTesting(false)
-                Rectangle().strokeBorder(Brand.honey, lineWidth: 3).frame(width: max(x(end) - x(start), 0)).offset(x: x(start)).allowsHitTesting(false)
+                Rectangle().strokeBorder(Brand.gold, lineWidth: 3).frame(width: max(x(end) - x(start), 0)).offset(x: x(start)).allowsHitTesting(false)
                 grip("chevron.compact.left").offset(x: x(start) - handle)
                     .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("bar")).onChanged {
                         start = min(time($0.location.x + handle / 2), end - 1); onSeek(start)
@@ -162,8 +162,8 @@ struct TrimBar: View {
     }
 
     private func grip(_ symbol: String) -> some View {
-        RoundedRectangle(cornerRadius: 4).fill(Brand.honey).frame(width: handle)
-            .overlay { Image(systemName: symbol).foregroundStyle(Brand.burgundy) }
+        RoundedRectangle(cornerRadius: 4).fill(Brand.gold).frame(width: handle)
+            .overlay { Image(systemName: symbol).foregroundStyle(Brand.maroon) }
     }
 }
 

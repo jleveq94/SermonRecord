@@ -2,6 +2,20 @@
 
 Newest first. Each heading is a version and its title. The release build copies them to GitHub.
 
+## v1.9.0: A new steeple logo, and new colors to match
+
+**New**
+- SermonRecord has a new logo and app icon: a gold church steeple with a record dot, on maroon. Look for the maroon icon in the Dock and in Applications.
+- The app has new colors and lettering to match: a brighter maroon, warm gold, and headings in the letters of the logo. Dark mode has new colors too.
+- Companion: two buttons with pictures, one to start recording and one to stop. They are under Presets > Recording. Import the new SermonRecord module (1.4.0) to get them, and the new logo on the status button.
+
+**Good to know**
+- Everything is where it was and works the same way. Red still means recording, and yellow still means a warning.
+- The start button in Companion turns red while recording, and both turn grey when SermonRecord isn't connected.
+- Your recordings, settings and schedule stay as they were, and your buttons in Companion keep working without the new module. Buttons you already made keep the old logo until you add them again.
+- After you update, the Mac may show the old icon for a while. Restarting the Mac usually helps.
+- The new look has been checked in test pictures, but not yet during a service. The new buttons have not yet been tested in Companion or on a real Stream Deck.
+
 ## v1.8.0: A step-by-step guide to better lighting and color
 
 **New**

@@ -101,7 +101,7 @@ struct RecordView: View {
                 } else {
                     Circle().fill(Color(red: 0.93, green: 0.23, blue: 0.2)).padding(4).overlay { Circle().strokeBorder(Brand.cream, lineWidth: 2) }.frame(width: 26, height: 26)
                 }
-                Text(buttonTitle.uppercased()).padding(.top, 4) // these capitals sit high on their line
+                Text(buttonTitle.uppercased())
             }
         }
         .buttonStyle(RecordButtonStyle(isRecording: model.isRecording))

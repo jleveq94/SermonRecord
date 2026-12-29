@@ -2,7 +2,7 @@
 
 ![Brand guide](brand-guide.png)
 
-The mark is a round badge with an open Bible. A cross rises from it, with sound bars on both sides.
+The mark is a church with a steeple and a cross. The dot in it is the dot of a record button.
 
 | File | Use it for |
 | --- | --- |
@@ -12,6 +12,7 @@ The mark is a round badge with an open Bible. A cross rises from it, with sound 
 | `mark-one-color-black`, `mark-one-color-white` | One-color printing, stamps and engraving |
 | `app-icon` | The app, profile pictures and small sizes |
 | `web-banner` | Link previews, 1280 x 640 |
+| `companion-keys` | Button images for Bitfocus Companion, 72 x 72 |
 
 The logos and marks have a see-through background. "On light" is for light backgrounds and "on dark" is for dark ones. Use the SVG where you can, because it stays sharp at any size, and the PNG elsewhere.
 
@@ -19,13 +20,17 @@ The logos and marks have a see-through background. "On light" is for light backg
 
 | Name | Value | Use |
 | --- | --- | --- |
-| Burgundy | `#4A1F2B` | Dark background and app icon, and the badge and "Sermon" on light |
-| Cream | `#F8F2EA` | Light background, and the badge on dark |
-| White | `#FFFFFF` | "Sermon" on dark |
-| Honey | `#E3B27A` | "Record" on dark |
-| Copper | `#96582A` | "Record" on light |
+| Chapel Maroon | `#681F36` | Dark background and app icon, and the logo on light |
+| Warm Gold | `#E8BD78` | The mark on dark |
+| Parchment | `#F7F3E9` | Light background |
+| Recorder Ink | `#2C171F` | Very dark background |
+| Cream | `#FFF6E8` | The name on dark |
 
-The fonts are [Marcellus](https://fonts.google.com/specimen/Marcellus) for "Sermon" and headings, and [Josefin Sans](https://fonts.google.com/specimen/Josefin+Sans) for "Record" and longer text. The letters in the logo files are shapes, so the fonts aren't needed to show them.
+The font is [Cormorant Garamond](https://fonts.google.com/specimen/Cormorant+Garamond), Semibold for "Sermon" and headings and Semibold Italic for "Record". Everything else uses the system's own sans-serif. The letters in the logo files are shapes, so the font isn't needed to show them.
+
+## Companion button images
+
+The SermonRecord module has ready-made buttons with the REC and STOP images. SermonRecord has no Companion controls for pause, markers, playback or export, so those images are only pictures.
 
 ## In the app
 
@@ -33,4 +38,4 @@ The app uses these colors and fonts through `Sources/SermonRecord/Theme.swift`, 
 
 ## When the logo changes
 
-`Resources/AppIcon.png` is a copy of `app-icon.png`. The Companion module has its own small copies in `companion-module/src/logo.js` and `companion-module/companion/logo.png`. The app draws its own badge in `Theme.swift`, and the installer's background is in `installer`.
+`Resources/AppIcon.png` is a copy of `app-icon.png`. The Companion module has its own small copies in `companion-module/src/logo.js`, along with two of the button images, and `companion-module/companion/logo.png`. The app draws its own mark in `Theme.swift`, and the installer's background is in `installer`.

@@ -1,5 +1,5 @@
 import { InstanceBase, InstanceStatus, Regex, TCPHelper, combineRgb, runEntrypoint } from '@companion-module/base'
-import { logo } from './logo.js'
+import { logo, recordKey, stopKey } from './logo.js'
 import { LineReader, feedbackTests, layouts, sourceChoices, variableDefinitions, variableValues } from './protocol.js'
 
 const WHITE = combineRgb(255, 255, 255)
@@ -8,6 +8,9 @@ const RED = combineRgb(200, 0, 0)
 const GREEN = combineRgb(0, 110, 0)
 const AMBER = combineRgb(255, 190, 0)
 const GREY = combineRgb(60, 60, 60)
+// The backgrounds of brand/companion-keys/rec and stop.
+const MAROON = combineRgb(104, 31, 54)
+const LIGHT_MAROON = combineRgb(121, 54, 75)
 
 const DEFAULT_PORT = 8771
 const PING_INTERVAL = 5000
@@ -270,12 +273,19 @@ class SermonRecordInstance extends InstanceBase {
 		// The logo with the status below it. The longest status is shortened to fit on one line.
 		const logoButton = preset('Status', 'Logo and status', `$(${label}:status) == 'Waiting for video' ? 'Waiting' : $(${label}:status)`, BLACK, null, [offline])
 		Object.assign(logoButton.style, { textExpression: true, alignment: 'center:bottom', png64: logo, pngalignment: 'center:top' })
+		const picture = (name, png64, bgcolor, actionId, feedbacks) => {
+			const button = preset('Recording', name, '', bgcolor, actionId, feedbacks)
+			Object.assign(button.style, { png64, pngalignment: 'center:center', show_topbar: false })
+			return button
+		}
 		return {
 			...pictures,
 			logo: logoButton,
 			record: preset('Recording', 'Start or stop', `$(${label}:status)\\n$(${label}:elapsed)`, GREEN, 'record_toggle', [['no_video', amber], ['recording', red], offline]),
 			start: preset('Recording', 'Start', 'Start\\nRecording', GREEN, 'record_start', [['recording', red], offline]),
 			stop: preset('Recording', 'Stop', 'Stop\\nRecording', BLACK, 'record_stop', [offline]),
+			start_picture: picture('Start, with picture', recordKey, MAROON, 'record_start', [['recording', { bgcolor: RED }], ['offline', { bgcolor: GREY }]]),
+			stop_picture: picture('Stop, with picture', stopKey, LIGHT_MAROON, 'record_stop', [['offline', { bgcolor: GREY }]]),
 			remaining: preset('Recording', 'Time left', `Stops in\\n$(${label}:remaining)`, BLACK, null, [['ending_soon', amber, { minutes: 5 }], offline]),
 			louder: preset('Sound', 'Louder', `Louder\\n$(${label}:sound_level)`, BLACK, 'sound_change', [offline], { level: 1 }),
 			quieter: preset('Sound', 'Quieter', `Quieter\\n$(${label}:sound_level)`, BLACK, 'sound_change', [offline], { level: -1 }),

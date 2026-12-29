@@ -260,7 +260,7 @@ private struct AreaMark: View {
     var body: some View {
         let width = max(area.width * video.width, 4), height = max(area.height * video.height, 4)
         RoundedRectangle(cornerRadius: 4)
-            .strokeBorder(Brand.honey, style: StrokeStyle(lineWidth: 2, dash: isDashed ? [6, 4] : []))
+            .strokeBorder(Brand.gold, style: StrokeStyle(lineWidth: 2, dash: isDashed ? [6, 4] : []))
             .frame(width: width, height: height)
             .shadow(color: .black, radius: 1)
             .overlay(alignment: .top) {
