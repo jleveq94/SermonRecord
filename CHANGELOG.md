@@ -16,7 +16,7 @@ Newest first. Each heading is a version and its title. The release build copies 
 - With several video sources, choose the camera at the top of the tab.
 - You can use it during a recording, but your changes can then be seen in the recording. It is better to do this before a service.
 - The pictures stay on your Mac, and are forgotten when you start over or quit.
-- This has been tested with a photo and made-up pictures, but not yet with a real camera, stage lights or a person in a church. If the advice looks wrong to you, trust your eyes and tell us.
+- This has been tested with a photo and made-up pictures, but not yet with a real camera, stage lights or a person in a church. If the advice looks wrong to you, trust your eyes.
 
 ## v1.7.0: A new logo, and a new look to match
 

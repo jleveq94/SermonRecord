@@ -291,16 +291,18 @@ private struct GaugeArea: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// From 0 at the left end to 1 at the right.
+    private func place(_ value: Double) -> CGFloat { CGFloat((value + 1) / 2) }
+
     private func scale(_ gauge: LightingGauge) -> some View {
         GeometryReader { area in
             let width = area.size.width
-            func place(_ value: Double) -> CGFloat { CGFloat((value + 1) / 2) * width }
             ZStack(alignment: .leading) {
                 Capsule().fill(Brand.ink.opacity(0.13)).frame(height: 12)
-                Rectangle().fill(.green.opacity(0.7)).frame(width: place(gauge.good.upperBound) - place(gauge.good.lowerBound), height: 12)
-                    .offset(x: place(gauge.good.lowerBound))
+                Rectangle().fill(.green.opacity(0.7)).frame(width: width * (place(gauge.good.upperBound) - place(gauge.good.lowerBound)), height: 12)
+                    .offset(x: width * place(gauge.good.lowerBound))
                 RoundedRectangle(cornerRadius: 2).fill(Brand.ink).frame(width: 5, height: 26)
-                    .offset(x: min(max(place(gauge.value) - 2.5, 0), width - 5))
+                    .offset(x: min(max(width * place(gauge.value) - 2.5, 0), width - 5))
                     .animation(.easeOut(duration: 0.25), value: gauge.value)
             }
             .frame(maxHeight: .infinity)
