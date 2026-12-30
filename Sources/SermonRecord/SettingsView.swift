@@ -6,14 +6,18 @@ import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
+    /// The tests can open the window at the Updates page.
+    @State private var tab = ProcessInfo.processInfo.environment["SERMONRECORD_TAB"] == "settings-updates" ? "updates" : "video"
+
     var body: some View {
-        TabView {
-            VideoSettings().tabItem { Label("Video", systemImage: "video") }
-            SoundSettings().tabItem { Label("Sound", systemImage: "speaker.wave.2") }
-            FileSettings().tabItem { Label("Files", systemImage: "folder") }
-            IntegrationsSettings().tabItem { Label("Integrations", systemImage: "link") }
-            RemoteSettings().tabItem { Label("Companion", systemImage: "square.grid.3x3") }
-            SupportSettings().tabItem { Label("Support", systemImage: "lifepreserver") }
+        TabView(selection: $tab) {
+            VideoSettings().tabItem { Label("Video", systemImage: "video") }.tag("video")
+            SoundSettings().tabItem { Label("Sound", systemImage: "speaker.wave.2") }.tag("sound")
+            FileSettings().tabItem { Label("Files", systemImage: "folder") }.tag("files")
+            IntegrationsSettings().tabItem { Label("Integrations", systemImage: "link") }.tag("integrations")
+            RemoteSettings().tabItem { Label("Companion", systemImage: "square.grid.3x3") }.tag("companion")
+            UpdateSettings().tabItem { Label("Updates", systemImage: "arrow.down.circle") }.tag("updates")
+            SupportSettings().tabItem { Label("Support", systemImage: "lifepreserver") }.tag("support")
         }
         .frame(width: 600)
         .branded()

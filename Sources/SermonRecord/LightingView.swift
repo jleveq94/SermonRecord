@@ -238,7 +238,7 @@ private struct StatusLabel: View {
     }
 }
 
-private struct NumberedList: View {
+struct NumberedList: View {
     let items: [String]
     var body: some View {
         ForEach(Array(items.enumerated()), id: \.offset) { index, item in

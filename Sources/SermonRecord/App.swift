@@ -68,7 +68,7 @@ struct ContentView: View {
         .branded()
         .task {
             for name in Self.testTabs {
-                if name == "settings" { openSettings() } else { tab = String(name.prefix { $0 != "-" }) }
+                if name.hasPrefix("settings") { openSettings() } else { tab = String(name.prefix { $0 != "-" }) }
                 if let step = LightingStep.allCases.first(where: { name == "lighting-\($0)" }) { model.lighting.go(to: step) }
                 try? await Task.sleep(for: .seconds(1))
             }

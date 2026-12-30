@@ -195,10 +195,14 @@ import XCTest
             recording.duration = 3600
             model.schedule.weekly = [WeeklyService(name: "Sunday Service", weekday: 1, start: TimeOfDay(9), end: TimeOfDay(10, 30))]
             defer { model.schedule.weekly = [] }
+            let update = AppUpdate(version: try XCTUnwrap(AppVersion("2.10.0")), title: "Sound controls, headphones, and a page for connections", diskImage: AppUpdate.latestDiskImage, page: AppUpdate.latestPage)
             let screens: [(String, CGSize, AnyView)] = [
                 ("window", CGSize(width: 1040, height: 760), AnyView(ContentView())),
                 ("schedule", CGSize(width: 1040, height: 680), AnyView(Screen(tab: "schedule").branded())),
                 ("settings", CGSize(width: 600, height: 620), AnyView(SettingsView())),
+                ("updates-available", CGSize(width: 600, height: 520), AnyView(UpdateSettings(status: .available(update), isLive: false).branded())),
+                ("updates-current", CGSize(width: 600, height: 520), AnyView(UpdateSettings(status: .current, isLive: false).branded())),
+                ("updates-failed", CGSize(width: 600, height: 520), AnyView(UpdateSettings(status: .failed, isLive: false).branded())),
                 ("trim", CGSize(width: 900, height: 660), AnyView(TrimView(recording: recording))),
                 ("details", CGSize(width: 440, height: 260), AnyView(DetailsEditor(recording: recording))),
                 ("integrations", CGSize(width: 600, height: 560), AnyView(IntegrationsSettings().branded())),

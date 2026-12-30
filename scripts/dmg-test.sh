@@ -4,6 +4,15 @@ set -euo pipefail
 [[ -n "${CI:-}" ]] || { echo "error: only for CI, because it changes /Applications"; exit 1; }
 cd "$(dirname "$0")/.."
 app=/Applications/SermonRecord.app
+
+# A picture of the window that people see, to look at later.
+mkdir -p build/screenshots
+if hdiutil attach -quiet build/SermonRecord.dmg && open /Volumes/SermonRecord; then
+  sleep 5
+  screencapture -x build/screenshots/installer.png || echo "no picture of the installer"
+fi
+hdiutil detach -quiet -force /Volumes/SermonRecord || true
+
 mount=$(mktemp -d)
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" build/SermonRecord.dmg
 finish() { pkill -f "$app" || true; rm -rf "$app"; hdiutil detach -quiet -force "$mount"; }

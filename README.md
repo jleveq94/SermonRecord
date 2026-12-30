@@ -9,7 +9,7 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 
 ## Install
 
-1. On GitHub, open the latest [release](https://github.com/jleveq94/SermonRecord/releases) and download **SermonRecord.dmg**. Open it and drag **SermonRecord** onto **Applications**.
+1. On GitHub, open the latest [release](https://github.com/jleveq94/SermonRecord/releases) and download **SermonRecord.dmg**. Open it and drag **SermonRecord** onto **Applications**. The disk image also has a readme and the Companion modules.
 2. In the same window, double-click **Allow SermonRecord to Open**. The app isn't notarized by Apple, so macOS blocks it after a download, and this clears that block for SermonRecord only. macOS blocks the helper itself the first time too: go to **System Settings > Privacy & Security**, choose **Open Anyway**, and it does the rest.
 
    If you'd rather use Terminal, this does the same thing without any prompts:
@@ -20,6 +20,8 @@ A simple Mac app that records one video feed on a schedule, made for church volu
 3. Install the software for your video source:
    - Blackmagic: [Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback)
    - NDI: [NDI Tools](https://ndi.video/tools/)
+
+To update later, open **SermonRecord > Settings > Updates**. It says whether there is a newer version and downloads its disk image. Quit SermonRecord, then do steps 1 and 2 again and choose **Replace**. Your recordings, settings and schedule stay as they are.
 
 ## Set up once
 
@@ -114,9 +116,9 @@ Video is HEVC (H.265), with stereo sound. Approximate size per hour at 30 frames
 
 ## Bitfocus Companion
 
-The disk image has a **Bitfocus Companion** folder with the module and a [readme](companion-module/README.txt) on importing and using it. The control protocol is described in [docs/COMPANION.md](docs/COMPANION.md).
+The disk image has a **Bitfocus Companion** folder with this module, the one for Church Community Builder, and a readme for each. See the [readme](companion-module/README.txt) on importing and using it. The control protocol is described in [docs/COMPANION.md](docs/COMPANION.md).
 
-A separate module shows events from Church Community Builder (Pushpay ChMS) in Companion, for buttons and titles. It works without SermonRecord. Download it from the [release](https://github.com/jleveq94/SermonRecord/releases) and see its [readme](ccb-companion-module/README.txt) and [help](ccb-companion-module/companion/HELP.md).
+A separate module shows events from Church Community Builder (Pushpay ChMS) in Companion, for buttons and titles. It works without SermonRecord. It is in the same folder of the disk image. See its [readme](ccb-companion-module/README.txt) and [help](ccb-companion-module/companion/HELP.md).
 
 ## For developers
 
@@ -134,4 +136,4 @@ To release, publish a GitHub release on `main`, using the version at the top of 
 | `ccb-companion-module` | The Companion module for Church Community Builder |
 | `Tests` | Tests, with a photo to find a face in |
 | `brand` | Logo, app icon, colors and how to use them |
-| `installer` | Contents and layout of the disk image |
+| `installer` | The disk image's readme, helper and layout |

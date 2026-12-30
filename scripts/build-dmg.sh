@@ -1,16 +1,20 @@
 #!/bin/bash
-# Packs build/SermonRecord.app, the helper that allows it to open, and the Companion module into build/SermonRecord.dmg, then opens the image and checks the app inside.
-# Needs dmgbuild (pip install dmgbuild), and Node.js if the Companion module hasn't been packaged yet.
+# Packs build/SermonRecord.app, the helper that allows it to open, the readme and both Companion modules into build/SermonRecord.dmg, then opens the image and checks the app inside.
+# Needs dmgbuild (pip install dmgbuild), and Node.js if a Companion module hasn't been packaged yet.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dmg=build/SermonRecord.dmg
 
-compgen -G "companion-module/SermonRecord-Companion-Module-*.tgz" >/dev/null || (cd companion-module && npm ci && npm run package)
+for folder in companion-module ccb-companion-module; do
+  compgen -G "$folder/*-Companion-Module-*.tgz" >/dev/null || (cd "$folder" && npm ci && npm run package)
+done
 extras="build/Bitfocus Companion"
 rm -rf "$extras"
 mkdir -p "$extras"
 cp companion-module/SermonRecord-Companion-Module-*.tgz "$extras/"
 cp companion-module/README.txt "$extras/SermonRecord-Companion-Module-README.txt"
+cp ccb-companion-module/Church-Community-Builder-Companion-Module-*.tgz "$extras/"
+cp ccb-companion-module/README.txt "$extras/Church-Community-Builder-Companion-Module-README.txt"
 
 for attempt in 1 2 3; do # macOS sometimes reports a new image as busy
   rm -f "$dmg"
@@ -28,7 +32,12 @@ codesign --verify --strict "$mount/SermonRecord.app"
 [[ "$(readlink "$mount/Applications")" == /Applications ]] || { echo "error: no Applications link in the disk image"; exit 1; }
 [[ -f "$mount/.DS_Store" ]] || { echo "error: the disk image has no window layout"; exit 1; }
 [[ -x "$mount/Allow SermonRecord to Open.command" ]] || { echo "error: the helper is missing or can't run"; exit 1; }
-[[ $(ls "$mount/Bitfocus Companion" | wc -l) -eq 2 ]] || { echo "error: the Companion folder should hold the module and its readme"; exit 1; }
+[[ -s "$mount/Read Me First.txt" ]] || { echo "error: the readme is missing"; exit 1; }
+for name in SermonRecord Church-Community-Builder; do
+  module=$(compgen -G "$mount/Bitfocus Companion/$name-Companion-Module-[0-9]*.tgz") || { echo "error: the $name module is missing"; exit 1; }
+  tar tzf "$module" | grep -x pkg/companion/manifest.json >/dev/null || { echo "error: the $name module is incomplete, or there is more than one"; exit 1; }
+  [[ -s "$mount/Bitfocus Companion/$name-Companion-Module-README.txt" ]] || { echo "error: the readme of the $name module is missing"; exit 1; }
+done
 version=$(plutil -extract CFBundleShortVersionString raw "$mount/SermonRecord.app/$plist")
 [[ "$version" == "$(scripts/version.sh "${RELEASE_TAG:-}")" ]] || { echo "error: the app in the disk image has version $version"; exit 1; }
 echo "Disk image OK: version $version, build $(plutil -extract CFBundleVersion raw "$mount/SermonRecord.app/$plist"), $(lipo -archs "$mount/SermonRecord.app/Contents/MacOS/SermonRecord"), $(du -h "$dmg" | cut -f1 | tr -d ' ')"

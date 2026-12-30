@@ -243,6 +243,20 @@ try {
 		const lines = readFileSync(join(data, 'log.txt'), 'utf8').split('\n').filter((line) => line.includes('[lighting]'))
 		check(lines.at(-1)?.includes(advice), `the Lighting tab says "${advice}" (${lines.at(-1)})`)
 	}
+
+	// Settings > Updates. The newest release has no files yet, so the one before it is offered.
+	const site = 'https://github.com/jleveq94/SermonRecord/releases'
+	const releases = [['v99.1.0', []], ['v99.0.0', ['SermonRecord.dmg']]].map(([tag, files]) => ({
+		tag_name: tag, name: `${tag}: A newer version`, html_url: `${site}/tag/${tag}`, draft: false, prerelease: false,
+		assets: files.map((name) => ({ name, state: 'uploaded', browser_download_url: `${site}/download/${tag}/${name}` })),
+	}))
+	writeFileSync(join(root, 'releases.json'), JSON.stringify(releases))
+	app.kill('SIGKILL')
+	await sleep(1000)
+	launch('settings-updates', { SERMONRECORD_UPDATES_TEST: join(root, 'releases.json') })
+	await sleep(6000)
+	screenshot('updates-live')
+	check(/\[updates\] .*the newest is 99\.0\.0/.test(readFileSync(join(data, 'log.txt'), 'utf8')), 'the Updates page finds a newer version that can be downloaded')
 	console.log('Smoke test passed')
 } catch (error) {
 	screenshot('failure')

@@ -1,0 +1,83 @@
+SERMONRECORD
+
+A simple Mac app that records your service on a schedule. It needs macOS 14 or
+later, and runs on Apple Silicon and Intel Macs.
+
+
+WHAT IS ON THIS DISK
+
+   SermonRecord                       The app.
+   Allow SermonRecord to Open         Lets macOS open the app. See below.
+   Read Me First                      This file.
+   Bitfocus Companion                 Optional. Two modules for Companion (Stream
+                                      Deck and others), each with its own readme:
+
+      SermonRecord-Companion-Module               Buttons that control
+                                                  SermonRecord.
+      Church-Community-Builder-Companion-Module   Buttons and titles with events
+                                                  from Church Community Builder.
+                                                  Works without SermonRecord.
+
+   If Companion runs on another computer, copy the Bitfocus Companion folder to
+   that computer. Don't unzip or double-click the .tgz files.
+
+
+INSTALL
+
+   1. Drag SermonRecord onto Applications.
+
+   2. Double-click "Allow SermonRecord to Open".
+
+      SermonRecord isn't notarized by Apple, so macOS blocks it after a
+      download. This clears that block for SermonRecord only. macOS blocks this
+      helper the first time too: open System Settings > Privacy & Security,
+      choose Open Anyway, and it does the rest.
+
+   3. Install the software for your video source, if you don't have it yet:
+
+      Blackmagic   Desktop Video
+                   https://www.blackmagicdesign.com/support/family/capture-and-playback
+      NDI          NDI Tools
+                   https://ndi.video/tools/
+
+
+UPDATE
+
+   1. Quit SermonRecord. Do this when no service is about to start.
+   2. Drag the new SermonRecord onto Applications and choose Replace.
+   3. Double-click "Allow SermonRecord to Open".
+
+   Your recordings, settings and schedule stay as they are. macOS may ask again
+   for permission to use the microphone and the keychain.
+
+   To look for a newer version, open SermonRecord > Settings > Updates.
+
+
+SET UP ONCE
+
+   Settings > Video       Choose your video source, and turn on "Open
+                          SermonRecord when this Mac starts".
+   Settings > Sound       Choose where the sound comes from and set its level.
+   Settings > Files       Choose where recordings go, and a backup folder.
+   Schedule tab           Add your weekly services.
+   Lighting tab           Set up your lights and camera, one step at a time.
+
+   Leave the Mac on, logged in and running SermonRecord. A laptop with its lid
+   closed goes to sleep and doesn't record.
+
+
+EACH WEEK
+
+   Record tab             Type the title and speaker. Recording starts and stops
+                          by itself, or use the big button.
+   Recordings tab         Trim the beginning and end, and save the video.
+
+
+HELP
+
+   The full guide is at https://github.com/jleveq94/SermonRecord
+
+   If something goes wrong, choose Settings > Support > Save Troubleshooting
+   Log. It makes one text file to send to whoever helps you. It has no video,
+   sound or passwords, but it does include service names, sermon titles and
+   speaker names.
