@@ -1,0 +1,46 @@
+name: Look at the installer window
+on:
+  push:
+    branches: [claude/friendly-lovelace-87gi9v]
+    paths: [tmp-check/**]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  look:
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 -m venv v && v/bin/pip install -q dmgbuild==1.6.5 pillow
+          mkdir -p shots new build variants
+          sw_vers -productVersion
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18198655023/zip" > new.zip && unzip -q new.zip -d new
+          unzip -q new/SermonRecord.zip -d build
+          curl -sL -o old.dmg https://github.com/jleveq94/SermonRecord/releases/latest/download/SermonRecord.dmg
+          mkdir -p "build/Bitfocus Companion" && touch "build/Bitfocus Companion/a.txt"
+          look() { v/bin/python tmp-check/look.py "$@"; }
+          look old old.dmg SermonRecord
+          look new new/build/SermonRecord.dmg SermonRecord
+          # one plain PNG instead of a TIFF with two sizes
+          cp installer/dmg-background.png build/plain.png
+          sed 's#installer/dmg-background.png#build/plain.png#' installer/dmg-settings.py > variants/png.py
+          v/bin/dmgbuild -s variants/png.py SermonRecord png.dmg; look png png.dmg SermonRecord
+          # another volume name
+          v/bin/dmgbuild -s installer/dmg-settings.py "SermonRecord Installer" name.dmg; look name name.dmg "SermonRecord Installer"
+          # without the bookmark, which older versions of dmgbuild didn't write
+          d=$(v/bin/python -c 'import dmgbuild,os;print(os.path.dirname(dmgbuild.__file__))'); cp -R "$d" keep
+          sed -i '' 's/if background_bmk:/if False:/' "$d/core.py"
+          v/bin/dmgbuild -s installer/dmg-settings.py SermonRecord nobookmark.dmg; look nobookmark nobookmark.dmg SermonRecord
+          rm -rf "$d"; cp -R keep "$d"
+          (cat installer/dmg-settings.py; echo 'filesystem = "APFS"') > variants/apfs.py
+          v/bin/dmgbuild -s variants/apfs.py SermonRecord apfs.dmg; look apfs apfs.dmg SermonRecord
+          look new-again new/build/SermonRecord.dmg SermonRecord
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: looks
+          path: shots
