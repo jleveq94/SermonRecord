@@ -23,9 +23,18 @@ Commit subjects are titles too: one plain sentence that says what changed.
 - When a change affects installing, updating, setting up or weekly use, update `installer/Read Me First.txt` in the same commit.
 - **Settings > Updates** in the app downloads the file named `SermonRecord.dmg` from the newest release. Don't rename it, and keep tags such as `v1.10.0`.
 
+## Build once
+
+GitHub is often short of Macs, so each commit is built and tested once, on its branch. `main` and the release use the files of that build (`scripts/find-build.sh`).
+
+- Collect changes and push them together. A new push to a branch cancels its running build.
+- Merge into `main` by fast-forward only, and only the exact commit that passed. A merge commit, squash or rebase makes a new commit, which has to be built again. If `main` has moved on, bring the branch up to date first and let that build pass.
+- The app gets its version from the top of `CHANGELOG.md`. If the release tag is another version, the release builds the app again.
+- Keep everything that needs a Mac in the one `app` job.
+
 ## Releasing
 
-1. Merge into `main` only with the owner's approval, after the checks pass.
+1. Merge into `main` only with the owner's approval, after the checks pass. The `release` job on `main` then checks the files, which takes about a minute.
 2. Tell the owner which version number to publish. It must match the top of `CHANGELOG.md`.
-3. The owner publishes a release on GitHub from `main` with that tag. The title and notes can stay empty: the build fills them in and attaches the files. Anything typed there is kept.
+3. The owner publishes a release on GitHub from `main` with that tag. The title and notes can stay empty: the release job fills them in and attaches the files. Anything typed there is kept.
 4. Check the release: the files, the version, the title, the notes, what is in the disk image, and that `releases/latest/download/SermonRecord.dmg` leads to it.

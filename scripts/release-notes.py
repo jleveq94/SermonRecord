@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prints a version's title or notes from CHANGELOG.md.
 
-usage: release-notes.py title|notes|check TAG
+usage: release-notes.py title|notes TAG, or release-notes.py check|version
 
 A tag without its own section gets the newest section, in case a release is published under another number.
 """
@@ -31,18 +31,20 @@ def check(text):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("title", "notes", "check"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("title", "notes", "check", "version"):
         sys.exit(__doc__)
     found = check((pathlib.Path(__file__).parent.parent / "CHANGELOG.md").read_text())
     if sys.argv[1] == "check":
         return print(f"Release notes OK: newest is {found[0][0]}: {found[0][1]}")
+    if sys.argv[1] == "version":
+        return print(found[0][0])
     tag = sys.argv[2].lower()  # "V1.2.0" is an easy slip
     _, title, notes = next((s for s in found if s[0] == tag), found[0])
     if sys.argv[1] == "title":
         return print(f"{tag}: {title}")
     print(f"""{notes}
 
-**Install:** download **SermonRecord.dmg** below, open it, and drag SermonRecord onto Applications. Then double-click **Allow SermonRecord to Open**. Needs macOS 14 or later, on Apple Silicon or Intel. The Companion modules and their readmes are separate files.""")
+**Install:** download **SermonRecord.dmg** below, open it, and drag SermonRecord onto Applications. Then double-click **Allow SermonRecord to Open**. Needs macOS 14 or later, on Apple Silicon or Intel. The Companion modules and their readmes are on the disk image too.""")
 
 
 main()

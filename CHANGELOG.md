@@ -13,6 +13,7 @@ Newest first. Each heading is a version and its title. The release build copies 
 - It looks for updates only when you open that page. It asks GitHub for the list of versions, and sends nothing about you or your church.
 - To get this version, download it from GitHub one more time. After that, you can use Settings > Updates.
 - If Companion runs on a Windows computer, which can't open the disk image, download the modules separately from the same page as before.
+- After a version is published, its files should now appear on the download page within minutes instead of up to an hour or more.
 - In our test, the installer window opened without its arrow and step labels. We are looking into it. The steps are also in Read Me First.
 - Finding a newer version has been tested with made-up versions. The first real update from this page will be the one after this.
 

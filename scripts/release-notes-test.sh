@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 python3 release-notes.py check
 fail() { echo "error: $1"; exit 1; }
+./version.sh "$(python3 release-notes.py version)" >/dev/null || fail "the newest version should work as a release tag"
 [[ "$(python3 release-notes.py title v1.1.3)" == "v1.1.3: Easier installation" ]] || fail "wrong title"
 [[ "$(python3 release-notes.py title V1.1.3)" == "v1.1.3: Easier installation" ]] || fail "a capital V should work too"
 python3 release-notes.py notes v1.1.3 | grep -q "disk image installer" || fail "wrong notes"

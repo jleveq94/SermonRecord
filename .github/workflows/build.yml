@@ -7,13 +7,34 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  actions: read
+# Each commit is built once. After it passed on a branch, main and the release use the files of that build.
 jobs:
-  app:
-    needs: companion
-    runs-on: macos-15
-    timeout-minutes: 30
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+      version: ${{ steps.find.outputs.version }}
     env:
-      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: find
+        run: |
+          run=$(scripts/find-build.sh "$GITHUB_SHA" "$TAG")
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG:-$(python3 scripts/release-notes.py version)}" >> "$GITHUB_OUTPUT"
+          echo "::notice::$([[ -n "$run" ]] && echo "Already built and tested in run $run" || echo "Building this commit")"
+  app:
+    # Everything that needs a Mac is in this one job, because GitHub is often short of them.
+    needs: [find, companion]
+    if: needs.find.outputs.run == ''
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ needs.find.outputs.version }}
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
@@ -68,25 +89,12 @@ jobs:
             SermonRecord.zip
             build/SermonRecord.dmg
             build/disk-image-files.txt
-      - name: Show errors on the commit
-        if: failure()
-        run: |
-          grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log smoke.log dmg.log dmg-test.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
-  ndi:
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - run: brew install --cask libndi
       - name: Record a live NDI stream
         run: |
           set -o pipefail
+          brew install --cask libndi
           file -b /usr/local/lib/libndi.dylib | head -1
           REQUIRE_NDI=1 swift test --filter NDITests 2>&1 | tee ndi.log
-      - name: Show errors on the commit
-        if: failure()
-        run: |
-          grep -hE 'error:|Fatal error|unexpected exit' ndi.log | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
       # BlackHole is a virtual sound device, as Dante Virtual Soundcard is.
       - name: Record a sound device
         if: ${{ !cancelled() }}
@@ -95,11 +103,13 @@ jobs:
           brew install --cask blackhole-2ch
           sudo killall coreaudiod; sleep 5
           REQUIRE_AUDIO=1 swift test --filter AudioDeviceTests 2>&1 | tee audio.log
-      - name: Show sound errors on the commit
+      - name: Show errors on the commit
         if: failure()
         run: |
-          grep -hE 'error:|Fatal error|unexpected exit' audio.log | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
+          grep -hE '^/.*error:|Fatal error|^error:|^ld:|Undefined|unexpected exit' test.log build.log smoke.log dmg.log dmg-test.log ndi.log audio.log 2>/dev/null | sed "s#$PWD/##" | sort -u | head -9 | while IFS= read -r line; do echo "::error::$line"; done
   companion:
+    needs: find
+    if: needs.find.outputs.run == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -129,36 +139,43 @@ jobs:
             ccb-companion-module/*.tgz
             ccb-companion-module/README.txt
   release:
-    # Version tags only: attaches the app and the Companion module to the release.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [app, ndi, companion]
+    # On main this only checks the files of the build that passed. A version tag also attaches them to the release.
+    needs: [find, companion, app]
+    if: ${{ !cancelled() && (needs.find.outputs.run != '' || (github.ref_type == 'tag' && needs.app.result == 'success')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.find.outputs.version }}
+      RUN: ${{ needs.find.outputs.run || github.run_id }}
     steps:
       - uses: actions/checkout@v5
         with:
           path: source
-      - uses: actions/download-artifact@v5
-        with:
-          name: SermonRecord
-      - uses: actions/download-artifact@v5
-        with:
-          name: companion-module-sermonrecord
-      - uses: actions/download-artifact@v5
-        with:
-          name: companion-module-ccb
-          path: ccb
-      - run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes ""
-          mv README.txt SermonRecord-Companion-Module-README.txt
-          mv ccb/README.txt Church-Community-Builder-Companion-Module-README.txt
-          mv ccb/*.tgz .
-          extras=(SermonRecord-Companion-Module-README.txt Church-Community-Builder-Companion-Module-README.txt *.tgz)
-          source/scripts/disk-image-files-test.sh build/disk-image-files.txt "${extras[@]}"
-          gh release upload "$TAG" build/SermonRecord.dmg SermonRecord.zip "${extras[@]}" --clobber
-          source/scripts/publish-notes.sh "$TAG"
+      - name: Get the files
+        run: |
+          gh run download "$RUN" -n SermonRecord -D files
+          gh run download "$RUN" -n companion-module-sermonrecord -D sermonrecord
+          gh run download "$RUN" -n companion-module-ccb -D ccb
+          mkdir release
+          mv files/SermonRecord.zip files/build/SermonRecord.dmg release/
+          mv sermonrecord/README.txt release/SermonRecord-Companion-Module-README.txt
+          mv ccb/README.txt release/Church-Community-Builder-Companion-Module-README.txt
+          mv sermonrecord/*.tgz ccb/*.tgz release/
+      - name: Check the files
+        run: |
+          (cd release && ls *.txt *.tgz) > extras.txt
+          mapfile -t extras < extras.txt
+          source/scripts/disk-image-files-test.sh files/build/disk-image-files.txt "${extras[@]}"
+          built=$(unzip -p release/SermonRecord.zip SermonRecord.app/Contents/Info.plist | python3 -c 'import plistlib, sys; print(plistlib.loads(sys.stdin.buffer.read())["CFBundleShortVersionString"])')
+          [[ "$built" == "$(source/scripts/version.sh "$VERSION")" ]] || { echo "::error::The app has version $built instead of $VERSION"; exit 1; }
+          echo "::notice::$(ls release | wc -l) files are ready for $VERSION"
+      - name: Attach the files to the release
+        if: github.ref_type == 'tag'
+        run: |
+          gh release view "$VERSION" >/dev/null 2>&1 || gh release create "$VERSION" --title "$VERSION" --notes ""
+          gh release upload "$VERSION" release/* --clobber
+          source/scripts/publish-notes.sh "$VERSION"
