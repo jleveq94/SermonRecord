@@ -8,13 +8,15 @@ Newest first. Each heading is a version and its title. The release build copies 
 - **Settings > Updates** tells you whether there is a newer SermonRecord. One button downloads it, and the page lists the steps to install it.
 - The download, SermonRecord.dmg, now has everything in it: the app, a **Read Me First** file about installing, updating and setting up, and a **Bitfocus Companion** folder with both Companion modules and their readmes. The Church Community Builder module used to be a separate download. Every new version will come this way.
 
+**Fixed**
+- The installer window shows its arrow and step labels again. They were missing in v1.9.0, and probably in earlier versions, on Macs with macOS 15.
+
 **Good to know**
 - SermonRecord doesn't update itself. You choose when, so that nothing changes just before a service.
 - It looks for updates only when you open that page. It asks GitHub for the list of versions, and sends nothing about you or your church.
 - To get this version, download it from GitHub one more time. After that, you can use Settings > Updates.
 - If Companion runs on a Windows computer, which can't open the disk image, download the modules separately from the same page as before.
 - After a version is published, its files should now appear on the download page within minutes instead of up to an hour or more.
-- In our test, the installer window opened without its arrow and step labels. We are looking into it. The steps are also in Read Me First.
 - Finding a newer version has been tested with made-up versions. The first real update from this page will be the one after this.
 
 ## v1.9.0: A new steeple logo, and new colors to match

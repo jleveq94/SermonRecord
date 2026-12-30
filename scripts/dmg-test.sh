@@ -5,13 +5,24 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 app=/Applications/SermonRecord.app
 
-# A picture of the window that people see, to look at later.
+# The window that people see must show its background, with the arrow and the steps.
 mkdir -p build/screenshots
-if hdiutil attach -quiet build/SermonRecord.dmg && open /Volumes/SermonRecord; then
-  sleep 5
-  screencapture -x build/screenshots/installer.png || echo "no picture of the installer"
-fi
+hdiutil attach -quiet build/SermonRecord.dmg
+open /Volumes/SermonRecord
+spot=$(mktemp -d)/spot.bmp
+shown=no
+for _ in $(seq 10); do
+  sleep 2
+  # An empty place in the window. The background there is (247, 243, 233), and a window without one is white.
+  screencapture -x -R 230,250,8,8 -t bmp "$spot"
+  color=$(python3 -c 'import sys; d = open(sys.argv[1], "rb").read(); p = int.from_bytes(d[10:14], "little"); print(d[p + 2], d[p + 1], d[p])' "$spot")
+  read -r red green blue <<<"$color"
+  if ((red > 235 && green > 230 && blue > 215 && blue < 245)); then shown=yes; break; fi
+done
+screencapture -x build/screenshots/installer.png
 hdiutil detach -quiet -force /Volumes/SermonRecord || true
+[[ $shown == yes ]] || { echo "error: the installer window has no background (color $color)"; exit 1; }
+echo "Installer window OK: the background is shown"
 
 mount=$(mktemp -d)
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" build/SermonRecord.dmg

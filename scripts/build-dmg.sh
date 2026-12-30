@@ -1,6 +1,6 @@
 #!/bin/bash
 # Packs build/SermonRecord.app, the helper that allows it to open, the readme and both Companion modules into build/SermonRecord.dmg, then opens the image and checks the app inside.
-# Needs dmgbuild (pip install dmgbuild), and Node.js if a Companion module hasn't been packaged yet.
+# Needs dmgbuild 1.6.7 or later (pip install 'dmgbuild>=1.6.7'), because the background is missing on macOS 15 with older ones, and Node.js if a Companion module hasn't been packaged yet.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dmg=build/SermonRecord.dmg

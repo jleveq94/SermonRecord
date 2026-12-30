@@ -122,7 +122,7 @@ A separate module shows events from Church Community Builder (Pushpay ChMS) in C
 
 ## For developers
 
-Open `Package.swift` in Xcode, or run `swift test`. `scripts/build-app.sh` builds the universal app. Set `SIGN_IDENTITY` to a Developer ID certificate to sign it; it must then also be notarized. `scripts/build-dmg.sh` packs it into a disk image and needs `pip install dmgbuild`.
+Open `Package.swift` in Xcode, or run `swift test`. `scripts/build-app.sh` builds the universal app. Set `SIGN_IDENTITY` to a Developer ID certificate to sign it; it must then also be notarized. `scripts/build-dmg.sh` packs it into a disk image and needs `pip install 'dmgbuild>=1.6.7'`.
 
 To release, publish a GitHub release on `main`, using the version at the top of [CHANGELOG.md](CHANGELOG.md) as the tag. Leave the title and notes empty: GitHub fills them in and attaches the files. Each commit is built once, on its branch, and `main` and the release use the files of that build.
 
