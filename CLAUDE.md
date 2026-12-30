@@ -15,9 +15,17 @@ Every push includes an update to `CHANGELOG.md`, in the same commit as the chang
 
 Commit subjects are titles too: one plain sentence that says what changed.
 
+## The disk image: everything in one download
+
+`SermonRecord.dmg` has everything people need, in every release: the app, the helper, `Read Me First.txt`, and both Companion modules with their readmes.
+
+- A new file for people to download also goes into the disk image, with a place in `installer/dmg-settings.py` and a check in `scripts/build-dmg.sh`. The release stops if it would attach a file that the disk image lacks.
+- When a change affects installing, updating, setting up or weekly use, update `installer/Read Me First.txt` in the same commit.
+- **Settings > Updates** in the app downloads the file named `SermonRecord.dmg` from the newest release. Don't rename it, and keep tags such as `v1.10.0`.
+
 ## Releasing
 
 1. Merge into `main` only with the owner's approval, after the checks pass.
 2. Tell the owner which version number to publish. It must match the top of `CHANGELOG.md`.
 3. The owner publishes a release on GitHub from `main` with that tag. The title and notes can stay empty: the build fills them in and attaches the files. Anything typed there is kept.
-4. Check the release: the files, the version, the title and the notes.
+4. Check the release: the files, the version, the title, the notes, what is in the disk image, and that `releases/latest/download/SermonRecord.dmg` leads to it.

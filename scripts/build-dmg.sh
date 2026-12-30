@@ -38,6 +38,8 @@ for name in SermonRecord Church-Community-Builder; do
   tar tzf "$module" | grep -x pkg/companion/manifest.json >/dev/null || { echo "error: the $name module is incomplete, or there is more than one"; exit 1; }
   [[ -s "$mount/Bitfocus Companion/$name-Companion-Module-README.txt" ]] || { echo "error: the readme of the $name module is missing"; exit 1; }
 done
+# The release checks that it attaches nothing that is missing here.
+(cd "$mount" && ls *.txt *.command "Bitfocus Companion") > build/disk-image-files.txt
 version=$(plutil -extract CFBundleShortVersionString raw "$mount/SermonRecord.app/$plist")
 [[ "$version" == "$(scripts/version.sh "${RELEASE_TAG:-}")" ]] || { echo "error: the app in the disk image has version $version"; exit 1; }
 echo "Disk image OK: version $version, build $(plutil -extract CFBundleVersion raw "$mount/SermonRecord.app/$plist"), $(lipo -archs "$mount/SermonRecord.app/Contents/MacOS/SermonRecord"), $(du -h "$dmg" | cut -f1 | tr -d ' ')"

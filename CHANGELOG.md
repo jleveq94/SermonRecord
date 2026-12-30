@@ -6,7 +6,7 @@ Newest first. Each heading is a version and its title. The release build copies 
 
 **New**
 - **Settings > Updates** tells you whether there is a newer SermonRecord. One button downloads it, and the page lists the steps to install it.
-- The download, SermonRecord.dmg, now has everything in it: the app, a **Read Me First** file about installing, updating and setting up, and a **Bitfocus Companion** folder with both Companion modules and their readmes. The Church Community Builder module used to be a separate download.
+- The download, SermonRecord.dmg, now has everything in it: the app, a **Read Me First** file about installing, updating and setting up, and a **Bitfocus Companion** folder with both Companion modules and their readmes. The Church Community Builder module used to be a separate download. Every new version will come this way.
 
 **Good to know**
 - SermonRecord doesn't update itself. You choose when, so that nothing changes just before a service.

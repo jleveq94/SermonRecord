@@ -67,6 +67,7 @@ jobs:
           path: |
             SermonRecord.zip
             build/SermonRecord.dmg
+            build/disk-image-files.txt
       - name: Show errors on the commit
         if: failure()
         run: |
@@ -157,5 +158,7 @@ jobs:
           mv README.txt SermonRecord-Companion-Module-README.txt
           mv ccb/README.txt Church-Community-Builder-Companion-Module-README.txt
           mv ccb/*.tgz .
-          gh release upload "$TAG" SermonRecord-Companion-Module-README.txt Church-Community-Builder-Companion-Module-README.txt build/SermonRecord.dmg SermonRecord.zip *.tgz --clobber
+          extras=(SermonRecord-Companion-Module-README.txt Church-Community-Builder-Companion-Module-README.txt *.tgz)
+          source/scripts/disk-image-files-test.sh build/disk-image-files.txt "${extras[@]}"
+          gh release upload "$TAG" build/SermonRecord.dmg SermonRecord.zip "${extras[@]}" --clobber
           source/scripts/publish-notes.sh "$TAG"
